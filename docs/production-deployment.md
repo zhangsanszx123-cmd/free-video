@@ -9,7 +9,7 @@
 | GitHub 仓库 | zhangsanszx123-cmd/free-video |
 | 服务器 / 部署用户 | 43.143.85.207 / ubuntu |
 | 项目目录 | /opt/projects/free-video |
-| 访问地址 | http://43.143.85.207（80 端口；ai-tools 在 8081） |
+| 访问地址 | https://ai-video.site（www.ai-video.site 同站；ai-tools 在 8081） |
 | 应用上游 | http://127.0.0.1:13001（容器内 8000） |
 | MySQL | 1Panel 的 MySQL 8.4，1panel-network 内主机名 `mysql:3306`，不对公网开放 |
 | 数据库 / 账号 | `freevideo` / `freevideo`（专用账号，不使用 root） |
@@ -91,6 +91,8 @@ docker compose exec app python -m app.admin_auth bootstrap --username admin
 ```
 
 ## HTTP IP 模式的限制
+
+2026-12-04 已切换至 `https://ai-video.site`，生产配置已启用安全 Cookie、真实 ZPAY 支付及 SMTP 注册邮箱验证/找回密码（见 [支付验收记录](./zpay-setup.md)、[邮件配置记录](./email-verification-setup.md)）。下述为首次部署时的 HTTP IP 模式说明。
 
 - 当前只有 HTTP 和 IP，会话和密码不加密；配置 HTTPS 前不要通过公网输入真实账号、管理员密码或支付信息。
 - `SESSION_SECURE=false`；邮件验证（要求 HTTPS 的 `PUBLIC_BASE_URL`）和 ZPAY 支付保持关闭，对应变量初始化时不写入。

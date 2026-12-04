@@ -1,5 +1,17 @@
 # FreeVideo 方案设计文档
 
+## 2026-12-04 生产邮件配置
+
+- 生产私有 `deploy/runtime.env` 配置 SMTP 和 `AUTH_EMAIL_VERIFICATION_REQUIRED=true`，沿用 `email_verification.py` 与 `password_reset.py`。邮件链接使用 HTTPS 主域，重建现有应用镜像生效；凭证不写入代码或文档。验证情况见 [邮件配置记录](./email-verification-setup.md)。
+
+## 2026-12-04 生产支付配置
+
+- 沿用现有 ZPAY 支付实现，通过生产私有 `deploy/runtime.env` 配置商户凭证并关闭模拟支付；回调基址设为 `https://ai-video.site`，允许主域及 www 来源，启用安全 Cookie。重建现有镜像使配置生效，未修改支付协议及订单逻辑。生产状态与验收边界见 [支付记录](./zpay-setup.md)。
+
+## 2026-12-04 公共页脚备案链接
+
+- `frontend/src/components/SiteFooter.vue` 在底部版权区域加入备案链接，使用 `target="_blank"` 与 `rel="noopener noreferrer"`；版权与备案号分行居中，上方加分隔线。备案号采用 `text-sm font-semibold text-slate-700` 及下划线，链接最小高度 44px，并提供键盘焦点轮廓。
+
 ## 2026-11-28 全站 GEO（生成式 AI 引擎优化）架构
 
 - `seo.render_llms_txt` 与 `seo.render_llms_full_txt`（`GET /llms.txt`、`GET /llms-full.txt`）按当前站点 `base_url` 动态输出 Markdown 格式的产品事实卡、套餐额度对比矩阵、开放 API 接口摘要及高频问答模块，供大模型爬虫与 RAG 检索器零噪音引用。

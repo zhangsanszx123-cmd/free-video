@@ -1,5 +1,11 @@
 # ZPAY 支付宝支付：配置、测试与验收指南
 
+## 2026-12-04 生产支付已启用
+
+- `https://ai-video.site` 已配置真实 ZPAY 商户凭证，`ZPAY_MOCK=false`；凭证仅写入服务器私有 `deploy/runtime.env`。
+- 生产 `PUBLIC_BASE_URL=https://ai-video.site`，允许来源包含主域和 www 域，`SESSION_SECURE=true`。配置修改前已在服务器保存权限 600 的备份，重建后容器健康检查通过。
+- 公网验证：`/api/plans` 返回 `payment_enabled=true`，月卡 19.90 元、年卡 99.00 元；`/api/health` 正常；无签名的 `/api/pay/notify` 返回 `fail`。尚未执行真实付款，商户通道是否接受订单及付款后开通会员仍需实际支付验收。
+
 > 协议依据：`docs/zpay.md` 与官网 https://z-pay.cn/doc.html（2026-11-13 实时核对一致；Context7 未收录 ZPAY）。
 > 方案与规则见 [requirements.md](./requirements.md) 支付章节、架构见 [design.md](./design.md)。
 

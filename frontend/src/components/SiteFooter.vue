@@ -33,6 +33,9 @@
         </ul>
       </div>
     </div>
-    <div class="mx-auto mt-10 max-w-7xl px-4 text-xs text-slate-400 sm:px-6">© {{ new Date().getFullYear() }} FreeVideo · 学习项目 · Powered by yt-dlp</div>
+    <div class="mx-auto mt-10 flex max-w-7xl flex-col items-center gap-3 border-t border-slate-200 px-4 pt-6 text-center text-xs text-slate-500 sm:px-6">
+      <span>© {{ new Date().getFullYear() }} FreeVideo · Powered by yt-dlp</span>
+      <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center rounded text-sm font-semibold text-slate-700 underline decoration-slate-300 underline-offset-4 hover:text-indigo-600 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600">皖ICP备2026045230号-1</a>
+    </div>
   </footer>
 </template>
