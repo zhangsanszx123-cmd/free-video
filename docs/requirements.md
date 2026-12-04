@@ -1,5 +1,10 @@
 # FreeVideo 需求分析文档
 
+## 2026-12-04 百度站点文件验证
+
+- 网站根路径提供 `/baidu_verify_codeva-uuubC2xxdf.html`，用于百度搜索资源平台验证站点所有权；验证通过后保留该文件。
+- 首页 HTML 的 `<head>` 同时保留百度 `baidu-site-verification` 验证标签，支持 HTML 标签验证方式。
+
 ## 2026-12-04 生产邮件启用
 
 - `https://ai-video.site` 已开启新注册邮箱验证并配置 SMTP，同时支持找回密码邮件。服务器 SMTP TLS 连接及认证、应用配置及健康检查通过；实际收件与链接使用仍待验收，见 [邮件配置记录](./email-verification-setup.md)。

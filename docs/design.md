@@ -1,5 +1,10 @@
 # FreeVideo 方案设计文档
 
+## 2026-12-04 百度站点验证文件
+
+- 验证文件保存在 `frontend/public/baidu_verify_codeva-uuubC2xxdf.html`，Vite 构建时复制至 dist 根目录，由现有 FastAPI 静态文件路由提供，随正常镜像发布上线。
+- `frontend/index.html` 的 `<head>` 添加 `baidu-site-verification` 元标签，构建后直接存在于 HTML 源码中，供百度验证读取。
+
 ## 2026-12-04 生产邮件配置
 
 - 生产私有 `deploy/runtime.env` 配置 SMTP 和 `AUTH_EMAIL_VERIFICATION_REQUIRED=true`，沿用 `email_verification.py` 与 `password_reset.py`。邮件链接使用 HTTPS 主域，重建现有应用镜像生效；凭证不写入代码或文档。验证情况见 [邮件配置记录](./email-verification-setup.md)。
