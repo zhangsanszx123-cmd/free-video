@@ -5,7 +5,7 @@ import '../learning.css'
 import LearnIcon from '../LearnIcon.vue'
 import LearnTranscript from '../LearnTranscript.vue'
 import AiLearningPanel from '../AiLearningPanel.vue'
-import { extractBilibiliBvid, extractYoutubeId, formatTs, platformTimeUrl } from '../learnApi.js'
+import { extractBilibiliBvid, extractYoutubeId, formatTs } from '../learnApi.js'
 import { bilibiliEmbedUrl } from '../videoEmbed.js'
 import { fmt } from '../../api.js'
 import { useParseRequest } from '../../useParseRequest.js'
@@ -24,7 +24,8 @@ const info = ref(null)
 const transcriptResult = ref(null)
 const syncedResult = ref(null)
 const embedSeekSec = ref(0)
-const embedAutoplay = ref(false)
+const embedAutoplay = ref(true)
+const embedSeekRevision = ref(0)
 const toast = ref('')
 let toastTimer = null
 let disposed = false
@@ -46,12 +47,13 @@ const bilibiliIframeSrc = computed(() => bilibiliEmbedUrl({
   url: info.value?.url || inputUrl.value,
   seconds: embedSeekSec.value,
   autoplay: embedAutoplay.value,
+  muted: true,
 }))
 
 const youtubeIframeSrc = computed(() => {
   if (!youtubeId.value) return ''
   const auto = embedAutoplay.value ? 1 : 0
-  return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(youtubeId.value)}?start=${embedSeekSec.value}&autoplay=${auto}`
+  return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(youtubeId.value)}?start=${embedSeekSec.value}&autoplay=${auto}&mute=1&playsinline=1`
 })
 
 const transcriptTimedText = computed(() => transcriptResult.value?.timed_text || '')
@@ -82,7 +84,8 @@ async function startParse() {
   transcriptResult.value = null
   syncedResult.value = null
   embedSeekSec.value = 0
-  embedAutoplay.value = false
+  embedAutoplay.value = true
+  embedSeekRevision.value = 0
 
   try {
     const parsed = await requestParse(raw)
@@ -107,9 +110,10 @@ function handleSeek(seconds) {
     showToast(`已定位至 ${formatTs(sec)}`)
     return
   }
-  if (bvid.value || youtubeId.value) {
+  if (bilibiliIframeSrc.value || youtubeIframeSrc.value) {
     embedSeekSec.value = sec
     embedAutoplay.value = true
+    embedSeekRevision.value++
     showToast(`播放器已跳转至 ${formatTs(sec)}`)
     return
   }
@@ -120,8 +124,7 @@ function handleSeek(seconds) {
     return
   }
   if (info.value?.url) {
-    window.open(platformTimeUrl(info.value.url, sec), '_blank', 'noopener')
-    showToast(`已打开原视频 ${formatTs(sec)} 位置`)
+    showToast('此视频暂不支持页内定位，可使用原视频入口观看')
   }
 }
 
@@ -218,11 +221,11 @@ onUnmounted(() => { disposed = true; clearTimeout(toastTimer) })
             <!-- Media Player -->
             <div class="aspect-video w-full bg-slate-950">
               <video v-if="info.direct?.url" ref="native-video" :src="info.direct.url" :poster="thumbUrl"
-                controls preload="metadata" referrerpolicy="no-referrer" class="h-full w-full object-contain"></video>
-              <iframe v-else-if="bilibiliIframeSrc" :key="bilibiliIframeSrc" :src="bilibiliIframeSrc"
+                controls autoplay muted playsinline preload="metadata" referrerpolicy="no-referrer" class="h-full w-full object-contain"></video>
+              <iframe v-else-if="bilibiliIframeSrc" :key="`${bilibiliIframeSrc}:${embedSeekRevision}`" :src="bilibiliIframeSrc"
                 class="h-full w-full border-0" allow="autoplay; fullscreen"
                 referrerpolicy="no-referrer" title="Bilibili 视频播放器"></iframe>
-              <iframe v-else-if="youtubeIframeSrc" :key="youtubeIframeSrc" :src="youtubeIframeSrc"
+              <iframe v-else-if="youtubeIframeSrc" :key="`${youtubeIframeSrc}:${embedSeekRevision}`" :src="youtubeIframeSrc"
                 class="h-full w-full border-0" allow="autoplay; encrypted-media; fullscreen"
                 title="YouTube 视频播放器"></iframe>
               <div v-else class="relative flex h-full w-full items-center justify-center">

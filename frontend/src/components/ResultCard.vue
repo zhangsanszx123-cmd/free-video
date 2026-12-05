@@ -176,7 +176,7 @@ function seekAiVideo(seconds) {
     notify(`🎯 左侧预览小窗已跳播至 ${tsLabel}`, 'success')
     return
   }
-  if (bvid.value || youtubeId.value) {
+  if (bilibiliIframeSrc.value || youtubeIframeSrc.value) {
     embedSeekSec.value = sec
     embedAutoplay.value = true
     notify(`🎯 左侧预览小窗已跳播至 ${tsLabel}`, 'success')

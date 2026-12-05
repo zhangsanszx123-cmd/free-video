@@ -1,5 +1,11 @@
 # FreeVideo 方案设计文档
 
+## 2026-12-05 工作台静音自动播放及 AV 定位
+
+- `videoEmbed.bilibiliEmbedUrl` 支持从固定 B 站主机的 `/video/av<aid>/` 路径读取字符串 aid，避免数值精度问题；支持 muted 参数，保持 p/t 校验，不传覆盖 p 的 cid。首页共享 AV 支持，保留首页原有手动播放策略。
+- `LearnWorkbench` 为嵌入播放器设置 autoplay/muted，原生 video 设置 autoplay/muted/playsinline；YouTube 设置 mute/playsinline。handleSeek 按可用播放器 URL 判断嵌入能力（包括 AV），用 t/start 参数和递增 key 在当前 iframe 内定位，重复点击同一时间点仍生效；跨域官方播放器会重新加载，无法承诺无缓冲定位或绕过平台限制。
+- 时间点击沿用 AiLearningPanel 的 externalSeek 事件和 LearnTranscript seek 事件，工作台不再通过 window.open 自动外跳。无页内播放器时提示限制，显式原视频入口保持可用。
+
 ## 2026-12-05 AI 追问多行输入区
 
 - `AiLearningPanel.vue` 使用带可见标签的 textarea（rows=3），在输入和切换标签页后测量 scrollHeight，高度限制为 98–170px（24px 行高、3–6 行）；发送按钮位于下方右侧，桌面显示键盘提示，移动端使用换行提示。

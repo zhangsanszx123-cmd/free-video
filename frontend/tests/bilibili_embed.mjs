@@ -71,7 +71,7 @@ for (const [entry, path] of [
         assert.equal(iframe.searchParams.get('bvid'), BVID)
         assert.equal(iframe.searchParams.get('p'), String(part))
         assert.equal(iframe.searchParams.get('t'), '0')
-        assert.equal(iframe.searchParams.get('autoplay'), '0')
+        assert.equal(iframe.searchParams.get('autoplay'), entry === 'learning workbench' ? '1' : '0')
         assert.equal(iframe.searchParams.has('cid'), false, 'cid would override the selected part')
         for (const [seek, expected] of [[125.9, '125'], [0, '0']]) {
           component.seek(seek)
@@ -96,10 +96,29 @@ for (const [entry, path] of [
       try {
         const iframe = new URL(component.src.value)
         assert.equal(iframe.searchParams.get('p'), '1', query || 'no part')
-        assert.equal(iframe.searchParams.get('autoplay'), '0')
+        assert.equal(iframe.searchParams.get('autoplay'), entry === 'learning workbench' ? '1' : '0')
       } finally {
         component.dispose()
       }
     }
   })
 }
+
+test('AV fallback preserves exact large aid, part, mute and local seek', async () => {
+  const url = 'https://www.bilibili.com/video/av117716094550434/?p=2'
+  const component = await previewComponent('../src/learning/pages/LearnWorkbench.vue', url)
+  try {
+    let player = new URL(component.src.value)
+    assert.equal(player.searchParams.get('aid'), '117716094550434')
+    assert.equal(player.searchParams.get('muted'), '1')
+    assert.equal(player.searchParams.get('autoplay'), '1')
+    for (const time of [44, 44, 0, 305]) {
+      component.seek(time)
+      player = new URL(component.src.value)
+      assert.equal(player.searchParams.get('t'), String(time))
+      assert.equal(player.searchParams.get('p'), '2')
+    }
+  } finally { component.dispose() }
+  assert.equal(bilibiliEmbedUrl({ url: 'https://example.com/video/av123/' }), '')
+  assert.equal(bilibiliEmbedUrl({ url: 'https://www.bilibili.com/video/av0/' }), '')
+})
