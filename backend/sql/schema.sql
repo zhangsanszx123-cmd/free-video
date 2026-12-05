@@ -102,7 +102,8 @@ CREATE TABLE IF NOT EXISTS membership_plans (
   ai_monthly_limit INT UNSIGNED NOT NULL DEFAULT 0,
   batch_max_links INT UNSIGNED NOT NULL DEFAULT 1,
   asr_max_minutes INT UNSIGNED NOT NULL DEFAULT 1,
-  chat_daily_limit INT UNSIGNED NOT NULL DEFAULT 0
+  chat_daily_limit INT UNSIGNED NOT NULL DEFAULT 0,
+  create_monthly_limit INT UNSIGNED NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS user_memberships (
@@ -308,3 +309,12 @@ CREATE TABLE IF NOT EXISTS sessions (
   KEY idx_sessions_expires (expires_at),
   CONSTRAINT fk_sessions_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- AI viral copy creation usage per personal cycle (free: 3, monthly: 50, yearly: 60).
+CREATE TABLE IF NOT EXISTS ai_creation_usage (
+  user_id BIGINT UNSIGNED NOT NULL,
+  period VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  used INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, period),
+  CONSTRAINT fk_ai_creation_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

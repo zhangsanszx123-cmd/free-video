@@ -19,6 +19,7 @@ watch(() => route.fullPath, () => { open.value = false; menuOpen.value = false }
 const links = [
   { to: '/', label: '视频下载', icon: 'download' },
   { to: '/learn', label: 'AI 总结', icon: 'sparkles' },
+  { to: '/create', label: 'AI 创作', icon: 'edit' },
   { to: '/batch', label: '批量提取', icon: 'layers' },
   { to: '/account/api/docs', label: 'API', icon: 'link' },
   { to: '/pricing', label: '定价', icon: 'crown' },

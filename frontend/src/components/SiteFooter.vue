@@ -20,6 +20,7 @@
           <li><RouterLink to="/" class="hover:text-indigo-600">视频下载</RouterLink></li>
           <li><RouterLink to="/batch" class="hover:text-indigo-600">批量提取</RouterLink></li>
           <li><RouterLink to="/learn" class="hover:text-indigo-600">AI 学习工作台</RouterLink></li>
+          <li><RouterLink to="/create" class="hover:text-indigo-600">AI 爆款创作</RouterLink></li>
           <li><RouterLink to="/ai" class="hover:text-indigo-600">字幕翻译</RouterLink></li>
         </ul>
       </div>

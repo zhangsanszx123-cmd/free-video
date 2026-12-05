@@ -133,13 +133,14 @@ def test_admin_history_reuses_existing_rows_and_preserves_site_isolation(superad
 
 def limits_body(plan, **overrides):
     return dict(revision=plan['revision'], monthly_minutes=plan['monthly_seconds'] // 60,
-                ai_monthly_limit=plan['ai_monthly_limit'], chat_daily_limit=plan['chat_daily_limit'],
+                ai_monthly_limit=plan['ai_monthly_limit'], create_monthly_limit=plan['create_monthly_limit'],
+                chat_daily_limit=plan['chat_daily_limit'],
                 batch_max_links=plan['batch_max_links'], asr_max_minutes=plan['asr_max_minutes'], **overrides)
 
 
 @pytest.mark.parametrize('code', ['free', 'monthly', 'yearly'])
 def test_live_plan_limits_preserve_usage_and_holds(superadmin, code):
-    from app import usage, transcriptions
+    from app import ai_creation_store, usage, transcriptions
     from app.errors import TranscriptionError
     client, _ = superadmin
     _, user = site_user()
@@ -151,7 +152,7 @@ def test_live_plan_limits_preserve_usage_and_holds(superadmin, code):
     before = membership.summary(uid)
     original = next(p for p in membership.plans() if p['code'] == code)
     body = dict(revision=original['revision'], monthly_minutes=1, ai_monthly_limit=1,
-                chat_daily_limit=1, batch_max_links=2, asr_max_minutes=1)
+                create_monthly_limit=1, chat_daily_limit=1, batch_max_links=2, asr_max_minutes=1)
     result = client.patch(f'/api/admin/plan-limits/{code}', json=body)
     assert result.status_code == 200, result.text
     assert result.json()['plan']['price_cents'] == original['price_cents']
@@ -163,6 +164,8 @@ def test_live_plan_limits_preserve_usage_and_holds(superadmin, code):
     with pytest.raises(TranscriptionError): membership.reserve(uid, 'new', 1, 'c' * 64)
     ticket = usage.ai_begin(uid, 'https://example.com/1'); usage.ai_commit(ticket)
     with pytest.raises(AccountError): usage.ai_begin(uid, 'https://example.com/2')
+    ai_creation_store.begin(uid, pro_only=False)
+    with pytest.raises(AccountError): ai_creation_store.begin(uid, pro_only=False)
     usage.chat_begin(uid)
     with pytest.raises(AccountError): usage.chat_begin(uid)
     body.update(revision=result.json()['plan']['revision'], monthly_minutes=10)

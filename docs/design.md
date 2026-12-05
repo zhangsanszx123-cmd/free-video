@@ -1,5 +1,11 @@
 # FreeVideo 方案设计文档
 
+## 2026-12-05 AI 爆款创作架构（开闭原则独立扩展）
+
+- 后端新增模块 `ai_creation.py`、`ai_creation_store.py`、`ai_creation_api.py`（`/api/create/models`、`/api/create/quota`、`/api/create/generate`），`membership_plans` 增量添加 `create_monthly_limit`（默认 3 / 50 / 60，仅缺列时回填，保留既有套餐已调数值），周期消耗记录在 `ai_creation_usage(user_id, period, used)`，并接入 `Pricing.vue`、`QuotaCard.vue` 与后台 `AdminLimits.vue`（保持 `1440×860` 6 行一屏无滚动）。
+- 模型目录默认返回 `default_model="deepseek"`；`gpt-6-sol`、`gpt-6.1-sol`、`gpt-6.2-sol` 按 ToAPIs 规范传 `reasoning_effort="medium"` 且不传 `temperature/top_p`；`claude-sonnet-5-5`、`gemini-3.8-flash`、`deepseek-flash` 传 `temperature=0.75` 且不传 `top_p`；参考文案上限 5000 字，目标篇幅支持 200～2500 字以内 9 档下拉配置；流式前置校验身份、同源、限流、Pro 模型权限（`PRO_MODEL_REQUIRED`）与周期余量（`CREATE_QUOTA_EXCEEDED`），空流或上游 503/超时异常自动 `release` 退回额度并展示明确错误提示。
+- 前端新增 `src/creation/creationApi.js`、`src/creation/parseViral.js` 与 `src/pages/AiCreate.vue`，采用单栏居中布局、`>=220px` 参考文案框与下拉模型选择器；`parseViralMarkdown` 按二级标题实时剥离纯 `脚本正文`（无标题时兜底全文），供「脚本正文专属区」独立复制及导出 `.txt`/`.md`。
+
 ## 2026-12-05 支付结果查询边界
 
 - `PayResult.vue` 使用 15 秒查询窗口和 8 秒 AbortController 单请求超时，轮询间隔仍为 2 秒；请求错误立即停止自动查询。pending/expired/error 均提供手动重新查询，paid/refund 保留原流程。

@@ -34,6 +34,13 @@ export const ROUTE_SEO = {
     keywords: 'AI视频学习工作台, 视频思维导图, 视频大纲总结, 视频转文字笔记, 视频语音转文字, B站网课总结, YouTube视频总结, FreeVideo',
     noindex: false,
   },
+  create: {
+    path: '/create',
+    title: 'AI 爆款文案创作 - 短视频口播脚本仿写与种草文案生成 - FreeVideo',
+    description: '粘贴一段参考文案，选择抖音口播、小红书种草、B站脚本等平台风格及主流大模型，一键流式生成爆款标题、前3秒钩子与可独立复制导出的脚本正文。',
+    keywords: 'AI爆款文案, 爆款脚本生成, 短视频文案仿写, 小红书种草文案, 抖音口播脚本, AI改写文案, FreeVideo',
+    noindex: true,
+  },
   pricing: {
     path: '/pricing',
     title: '会员定价与语音识别额度说明 - FreeVideo Pro',

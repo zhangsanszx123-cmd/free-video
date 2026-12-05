@@ -118,6 +118,7 @@ PRIVATE_ROUTES = {
     "/admin/pricing": ("会员价格管理 - FreeVideo 后台", "FreeVideo管理后台。"),
     "/admin/limits": ("套餐额度管理 - FreeVideo 后台", "FreeVideo管理后台。"),
     "/admin/history": ("提取记录 - FreeVideo 后台", "FreeVideo管理后台。"),
+    "/create": ("AI 爆款文案创作 - 短视频口播脚本与种草文案生成 - FreeVideo", "输入参考文案，选择平台风格与主流旗舰大模型，一键流式生成爆款短视频口播脚本与种草图文。"),
 }
 
 

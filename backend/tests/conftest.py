@@ -15,6 +15,7 @@ def tmp_downloads(tmp_path, monkeypatch, request):
     monkeypatch.setattr(config, "ASR_DIR", tmp_path / "transcriptions")
     monkeypatch.setattr(config, "DEEPSEEK_API_KEY", None)
     monkeypatch.setattr(config, "DASHSCOPE_API_KEY", None)
+    monkeypatch.setattr(config, "TOAPIS_API_KEY", None)
     # Never call the real ZPAY from tests; payment tests enable the in-process mock explicitly.
     for name, value in (("ZPAY_PID", None), ("ZPAY_KEY", None), ("ZPAY_MOCK", False),
                         ("PAYMENT_RECONCILE_SECONDS", 0), ("PUBLIC_BASE_URL", "http://testserver")):

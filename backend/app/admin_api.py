@@ -62,6 +62,7 @@ class PlanLimitsReq(AdminBody):
     revision: int = Field(strict=True, ge=1)
     monthly_minutes: int = Field(strict=True, ge=1, le=525600)
     ai_monthly_limit: int = Field(strict=True, ge=1, le=1000000)
+    create_monthly_limit: int = Field(strict=True, ge=1, le=1000000)
     chat_daily_limit: int = Field(strict=True, ge=1, le=1000000)
     batch_max_links: int = Field(strict=True, ge=1)
     asr_max_minutes: int = Field(strict=True, ge=1)

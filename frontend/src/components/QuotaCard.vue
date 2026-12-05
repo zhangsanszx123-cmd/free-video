@@ -42,7 +42,7 @@ onUnmounted(() => {
       <p v-if="data.pending_previous_seconds" class="text-xs leading-6 text-amber-800">往期待核对 {{ durationLabel(data.pending_previous_seconds) }}，暂占可用额度</p>
       <p v-if="!data.available_seconds" class="mt-2 text-sm font-semibold text-rose-700">本期可用额度已用完</p>
       </div>
-      <ul v-if="!compact && data.ai_limit !== undefined" aria-label="套餐使用上限" class="mt-4 grid gap-3 sm:grid-cols-2">
+      <ul v-if="!compact && data.ai_limit !== undefined" aria-label="套餐使用上限" class="mt-4 grid gap-3" :class="data.create_limit !== undefined ? 'sm:grid-cols-3' : 'sm:grid-cols-2'">
         <li class="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 sm:p-5">
           <div class="flex items-center justify-between gap-2">
             <span class="text-sm font-semibold text-slate-800">AI 视频总结</span>
@@ -50,6 +50,14 @@ onUnmounted(() => {
           </div>
           <p class="mt-4 text-sm text-slate-500">本期已用 <span class="text-2xl font-bold tabular-nums" :class="data.ai_used >= data.ai_limit ? 'text-rose-600' : 'text-slate-900'">{{ data.ai_used }}</span><span class="ml-1 text-slate-500"> / {{ data.ai_limit }} 个视频</span></p>
           <p class="mt-2 text-xs leading-5" :class="data.ai_used >= data.ai_limit ? 'text-rose-600' : 'text-slate-500'">{{ data.ai_used >= data.ai_limit ? '本期次数已用完' : '同一视频多次使用，计为 1 个视频' }}</p>
+        </li>
+        <li v-if="data.create_limit !== undefined" class="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 sm:p-5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-semibold text-slate-800">AI 爆款创作</span>
+            <span class="rounded-md bg-white px-2 py-1 text-xs text-slate-500 ring-1 ring-slate-200">本期</span>
+          </div>
+          <p class="mt-4 text-sm text-slate-500">本期已用 <span class="text-2xl font-bold tabular-nums" :class="data.create_used >= data.create_limit ? 'text-rose-600' : 'text-slate-900'">{{ data.create_used }}</span><span class="ml-1 text-slate-500"> / {{ data.create_limit }} 次</span></p>
+          <p class="mt-2 text-xs leading-5" :class="data.create_used >= data.create_limit ? 'text-rose-600' : 'text-slate-500'">{{ data.create_used >= data.create_limit ? '本期次数已用完' : (data.plan === 'free' ? '支持 DeepSeek 免费模型' : '已解锁全部 Pro 旗舰模型') }}</p>
         </li>
         <li class="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 sm:p-5">
           <div class="flex items-center justify-between gap-2">
@@ -59,7 +67,7 @@ onUnmounted(() => {
           <p class="mt-4 text-sm text-slate-500">今日已用 <span class="text-2xl font-bold tabular-nums" :class="data.chat_used_today >= data.chat_daily_limit ? 'text-rose-600' : 'text-slate-900'">{{ data.chat_used_today }}</span><span class="ml-1 text-slate-500"> / {{ data.chat_daily_limit }} 条</span></p>
           <p class="mt-2 text-xs leading-5" :class="data.chat_used_today >= data.chat_daily_limit ? 'text-rose-600' : 'text-slate-500'">{{ data.chat_used_today >= data.chat_daily_limit ? '今日次数已用完' : '每天 00:00 重置（北京时间）' }}</p>
         </li>
-        <li class="flex flex-wrap gap-x-8 gap-y-3 rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-600 sm:col-span-2">
+        <li class="flex flex-wrap gap-x-8 gap-y-3 rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-600 sm:col-span-full">
           <p>批量提取 <span class="ml-2 font-semibold text-slate-900">单次最多 {{ data.batch_max_links }} 条</span></p>
           <p>单条识别 <span class="ml-2 font-semibold text-slate-900">最长 {{ data.asr_max_minutes }} 分钟</span></p>
         </li>

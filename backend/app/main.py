@@ -384,6 +384,8 @@ app.include_router(open_router)
 app.include_router(api_keys_router)
 from .guest_ai_api import create_router as create_guest_ai_router  # noqa: E402
 app.include_router(create_guest_ai_router(lambda: guest_ai_manager))
+from .ai_creation_api import router as ai_creation_router  # noqa: E402
+app.include_router(ai_creation_router)
 
 
 @app.get('/api/openapi.json', include_in_schema=False)

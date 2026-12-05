@@ -24,6 +24,7 @@ const router = createRouter({
     { path: '/batch', name: 'batch', component: () => import('./pages/Batch.vue') },
     { path: '/ai', name: 'ai', component: () => import('./pages/AiTools.vue') },
     { path: '/learn', name: 'learn', component: () => import('./learning/pages/LearnWorkbench.vue') },
+    { path: '/create', name: 'create', component: () => import('./pages/AiCreate.vue') },
     { path: '/pricing', name: 'pricing', component: () => import('./pages/Pricing.vue') },
     { path: '/login', name: 'login', component: () => import('./pages/Login.vue'), meta: { guestOnly: true } },
     { path: '/register', name: 'register', component: () => import('./pages/Register.vue'), meta: { guestOnly: true } },

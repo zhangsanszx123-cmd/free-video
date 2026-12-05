@@ -47,12 +47,13 @@ def used(user):
 
 def test_default_plan_limits_and_summary_fields(client):
     plans = {p['code']: p for p in client.get('/api/plans').json()['plans']}
-    assert [(p['ai_monthly_limit'], p['batch_max_links'], p['asr_max_minutes'], p['chat_daily_limit'])
-            for p in (plans['free'], plans['monthly'], plans['yearly'])] == [(10, 3, 8, 1), (300, 10, 30, 10), (500, 15, 60, 20)]
+    assert [(p['ai_monthly_limit'], p['create_monthly_limit'], p['batch_max_links'], p['asr_max_minutes'], p['chat_daily_limit'])
+            for p in (plans['free'], plans['monthly'], plans['yearly'])] == [(10, 3, 3, 8, 1), (300, 50, 10, 30, 10), (500, 60, 15, 60, 20)]
     uid(client)
     data = client.get('/api/account/membership').json()
-    assert (data['ai_limit'], data['ai_used'], data['chat_daily_limit'], data['chat_used_today'],
-            data['batch_max_links'], data['asr_max_minutes']) == (10, 0, 1, 0, 3, 8)
+    assert (data['ai_limit'], data['ai_used'], data['create_limit'], data['create_used'],
+            data['chat_daily_limit'], data['chat_used_today'],
+            data['batch_max_links'], data['asr_max_minutes']) == (10, 0, 3, 0, 1, 0, 3, 8)
 
 
 def test_video_identity_preserves_content_and_ignores_tracking():
@@ -109,9 +110,18 @@ def test_existing_plan_table_is_migrated_with_defaults(client):
     REAL_INIT_SCHEMA()
     rows = {r['code']: r for r in query('SELECT * FROM membership_plans')}
     assert [rows[c]['ai_monthly_limit'] for c in ('free', 'monthly', 'yearly')] == [10, 300, 500]
+    assert [rows[c]['create_monthly_limit'] for c in ('free', 'monthly', 'yearly')] == [3, 50, 60]
     assert [rows[c]['batch_max_links'] for c in ('free', 'monthly', 'yearly')] == [3, 10, 15]
     assert [rows[c]['asr_max_minutes'] for c in ('free', 'monthly', 'yearly')] == [8, 30, 60]
     assert [rows[c]['chat_daily_limit'] for c in ('free', 'monthly', 'yearly')] == [1, 10, 20]
+
+    # Incremental migration when only create_monthly_limit is missing MUST NOT overwrite customized ai_monthly_limit
+    query("UPDATE membership_plans SET ai_monthly_limit=5 WHERE code='free'")
+    query("ALTER TABLE membership_plans DROP COLUMN create_monthly_limit")
+    REAL_INIT_SCHEMA()
+    rows2 = {r['code']: r for r in query('SELECT * FROM membership_plans')}
+    assert rows2['free']['ai_monthly_limit'] == 5
+    assert [rows2[c]['create_monthly_limit'] for c in ('free', 'monthly', 'yearly')] == [3, 50, 60]
 
 
 def test_paid_plans_use_their_own_limits(client):

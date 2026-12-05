@@ -6,11 +6,11 @@ from playwright.sync_api import sync_playwright, expect
 SHOTS = Path('.runtime/admin-limits-ui')
 SHOTS.mkdir(parents=True, exist_ok=True)
 PLANS = [dict(code=code, name=name, monthly_seconds=seconds, revision=1, price_cents=price, months=months,
-              ai_monthly_limit=ai, chat_daily_limit=chat, batch_max_links=batch, asr_max_minutes=asr)
-         for code, name, seconds, price, months, ai, chat, batch, asr in [
-             ('free', '免费用户', 1800, 0, 0, 10, 1, 3, 8),
-             ('monthly', '月卡会员', 36000, 1990, 1, 300, 10, 10, 30),
-             ('yearly', '年卡会员', 108000, 9900, 12, 500, 20, 15, 60)]]
+              ai_monthly_limit=ai, create_monthly_limit=create, chat_daily_limit=chat, batch_max_links=batch, asr_max_minutes=asr)
+         for code, name, seconds, price, months, ai, create, chat, batch, asr in [
+             ('free', '免费用户', 1800, 0, 0, 10, 3, 1, 3, 8),
+             ('monthly', '月卡会员', 36000, 1990, 1, 300, 50, 10, 10, 30),
+             ('yearly', '年卡会员', 108000, 9900, 12, 500, 60, 20, 15, 60)]]
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
     for width in (1440, 1024, 390):

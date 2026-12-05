@@ -43,16 +43,22 @@ watch(() => account.user?.id, (id) => { if (id) loadMembership() })
 
 const limitItems = (plan) => (plan.ai_monthly_limit === undefined ? [] : [
   `AI 视频总结每月 ${plan.ai_monthly_limit} 个视频`,
+  ...(plan.create_monthly_limit !== undefined ? [
+    `AI 爆款创作每月 ${plan.create_monthly_limit} 次`,
+  ] : []),
   `AI 追问每天 ${plan.chat_daily_limit} 条`,
   `批量提取单次最多 ${plan.batch_max_links} 条链接`,
   `单条语音识别最长 ${plan.asr_max_minutes} 分钟`,
 ])
-const limitRows = [
+const limitRows = computed(() => [
   ['AI 视频总结（每月）', (p) => `${p.ai_monthly_limit} 个视频`],
+  ...(plans.value[0]?.create_monthly_limit !== undefined ? [
+    ['AI 爆款创作（每月）', (p) => `${p.create_monthly_limit} 次${p.code === 'free' ? '' : ' · 全模型'}`],
+  ] : []),
   ['AI 追问（每天）', (p) => `${p.chat_daily_limit} 条`],
   ['批量提取（单次）', (p) => `${p.batch_max_links} 条链接`],
   ['单条识别最长', (p) => `${p.asr_max_minutes} 分钟`],
-]
+])
 const kindOf = (code) => (account.loggedIn ? purchaseKind(membership.data, code) : 'new')
 const buttonLabel = (plan) => ({ new: '开通', renew: '续费', upgrade: '升级', refused: '开通' }[kindOf(plan.code)]
   + (plan.code === 'monthly' ? '月卡' : '年卡'))

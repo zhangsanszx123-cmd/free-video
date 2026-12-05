@@ -80,3 +80,11 @@ PAYMENT_ORDER_TTL_MINUTES = int(os.getenv("PAYMENT_ORDER_TTL_MINUTES", "30"))
 PAYMENT_RECONCILE_SECONDS = int(os.getenv("PAYMENT_RECONCILE_SECONDS", "60"))
 FFMPEG_BINARY = os.getenv("FFMPEG_BINARY", "ffmpeg")
 FFPROBE_BINARY = os.getenv("FFPROBE_BINARY", "ffprobe")
+
+# ToAPIs gateway for AI viral copy creation (/create). Defaults to Mainland China line.
+TOAPIS_API_KEY = (os.getenv("TOAPIS_API_KEY") or "").strip().strip("\"'") or None
+TOAPIS_BASE_URL = (os.getenv("TOAPIS_BASE_URL") or "https://toapis.cn/v1").strip().strip("\"'").rstrip("/")
+TOAPIS_DEEPSEEK_MODEL = (os.getenv("TOAPIS_DEEPSEEK_MODEL") or "deepseek-flash").strip()
+TOAPIS_GEMINI_MODEL = (os.getenv("TOAPIS_GEMINI_MODEL") or "gemini-3.8-flash").strip()
+TOAPIS_CLAUDE_MODEL = (os.getenv("TOAPIS_CLAUDE_MODEL") or "claude-sonnet-5-5").strip()
+TOAPIS_TIMEOUT = int(os.getenv("TOAPIS_TIMEOUT", "180"))

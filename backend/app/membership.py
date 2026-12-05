@@ -12,15 +12,16 @@ from .errors import AccountError, TranscriptionError
 TZ = timezone(timedelta(hours=8))
 DEFAULT_PLANS = [('free', '免费用户', 0, 1800, 0), ('monthly', '月卡会员', 1990, 36000, 1),
                  ('yearly', '年卡会员', 9900, 108000, 12)]
-LIMIT_COLUMNS = ('ai_monthly_limit', 'batch_max_links', 'asr_max_minutes', 'chat_daily_limit')
+LIMIT_COLUMNS = ('ai_monthly_limit', 'batch_max_links', 'asr_max_minutes', 'chat_daily_limit', 'create_monthly_limit')
 
 
 def seed():
     limits_by_code = {row[0]: row[1:] for row in store.DEFAULT_LIMITS}
     rows = [plan + limits_by_code[plan[0]] for plan in DEFAULT_PLANS]
+    placeholders = ','.join(['%s'] * (5 + len(LIMIT_COLUMNS)))
     with store._cursor() as cur:
         cur.executemany('INSERT IGNORE INTO membership_plans (code,name,price_cents,monthly_seconds,months,'
-                        + ','.join(LIMIT_COLUMNS) + ') VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)', rows)
+                        + ','.join(LIMIT_COLUMNS) + f') VALUES ({placeholders})', rows)
 
 
 def beijing_day(now=None):
@@ -35,7 +36,8 @@ def _plan_limits(cur, code):
         raise AccountError('PLAN_UNAVAILABLE', '套餐配置暂不可用', 503)
     return dict(plan=plan['code'], name=plan['name'], ai_monthly_limit=plan['ai_monthly_limit'],
                 batch_max_links=plan['batch_max_links'], asr_max_minutes=plan['asr_max_minutes'],
-                chat_daily_limit=plan['chat_daily_limit'])
+                chat_daily_limit=plan['chat_daily_limit'],
+                create_monthly_limit=plan.get('create_monthly_limit', 0))
 
 
 def limits(user_id):
@@ -130,8 +132,11 @@ def summary(user_id):
         ai_used = int(cur.fetchone()['n'])
         cur.execute('SELECT used FROM ai_chat_daily WHERE user_id=%s AND day=%s', (user_id, beijing_day(now)))
         chat_row = cur.fetchone()
+        cur.execute('SELECT used FROM ai_creation_usage WHERE user_id=%s AND period=%s', (user_id, quota['period']))
+        create_row = cur.fetchone()
     return dict(plan=ent['code'], name=ent['name'], expires_at=iso(ent['expires_at']),
                 ai_limit=plan_limits['ai_monthly_limit'], ai_used=ai_used,
+                create_limit=plan_limits['create_monthly_limit'], create_used=int(create_row['used']) if create_row else 0,
                 chat_daily_limit=plan_limits['chat_daily_limit'], chat_used_today=int(chat_row['used']) if chat_row else 0,
                 batch_max_links=plan_limits['batch_max_links'], asr_max_minutes=plan_limits['asr_max_minutes'],
                 limit_seconds=quota['limit_seconds'], used_seconds=quota['used_seconds'],

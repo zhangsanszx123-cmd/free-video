@@ -106,7 +106,8 @@ def set_plan_price(actor, code, price_cents, revision):
 
 
 def set_plan_limits(actor, code, values):
-    ceilings = dict(monthly_minutes=525600, ai_monthly_limit=1000000, chat_daily_limit=1000000,
+    ceilings = dict(monthly_minutes=525600, ai_monthly_limit=1000000, create_monthly_limit=1000000,
+                    chat_daily_limit=1000000,
                     batch_max_links=config.MAX_BATCH, asr_max_minutes=config.ASR_MAX_DURATION // 60)
     if code not in ('free', 'monthly', 'yearly') or any(
             type(values.get(k)) is not int or not 1 <= values[k] <= ceiling for k, ceiling in ceilings.items()):

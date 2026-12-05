@@ -13,8 +13,8 @@ log = logging.getLogger("freevideo.accounts")
 SCHEMA_FILE = config.BASE_DIR / "sql" / "schema.sql"
 UNAVAILABLE = "账号服务暂不可用，请稍后再试"
 USER_FIELDS = "u.id, u.username, u.nickname, u.created_at, u.email, u.email_verified, u.status"
-# (plan, AI videos per cycle, links per batch, longest single recognition in minutes, chat questions per day)
-DEFAULT_LIMITS = [("free", 10, 3, 8, 1), ("monthly", 300, 10, 30, 10), ("yearly", 500, 15, 60, 20)]
+# (plan, AI videos per cycle, links per batch, longest single recognition in minutes, chat questions per day, viral creations per cycle)
+DEFAULT_LIMITS = [("free", 10, 3, 8, 1, 3), ("monthly", 300, 10, 30, 10, 50), ("yearly", 500, 15, 60, 20, 60)]
 
 
 def utcnow() -> datetime:
@@ -94,9 +94,14 @@ def init_schema():
                         "ADD COLUMN batch_max_links INT UNSIGNED NOT NULL DEFAULT 1, "
                         "ADD COLUMN asr_max_minutes INT UNSIGNED NOT NULL DEFAULT 1, "
                         "ADD COLUMN chat_daily_limit INT UNSIGNED NOT NULL DEFAULT 0")
-            for code, ai, batch, minutes, chat in DEFAULT_LIMITS:
+            for code, ai, batch, minutes, chat, *_ in DEFAULT_LIMITS:
                 cur.execute("UPDATE membership_plans SET ai_monthly_limit=%s, batch_max_links=%s, asr_max_minutes=%s, "
                             "chat_daily_limit=%s WHERE code=%s", (ai, batch, minutes, chat, code))
+        cur.execute("SHOW COLUMNS FROM membership_plans LIKE 'create_monthly_limit'")
+        if not cur.fetchone():
+            cur.execute("ALTER TABLE membership_plans ADD COLUMN create_monthly_limit INT UNSIGNED NOT NULL DEFAULT 0")
+            for code, *_, create_lim in DEFAULT_LIMITS:
+                cur.execute("UPDATE membership_plans SET create_monthly_limit=%s WHERE code=%s", (create_lim, code))
 
 
 def _insert_session(cur, user_id: int, session: dict):
