@@ -2,6 +2,8 @@
 
 ## 2026-12-05 B 站 BV/AV 有界重试
 
+- `bilibili_subs._get` 对固定视频信息 `VIEW_API` 的 HTTP 412 增加一次匿名首页 Session 重试，遵循 `YTDLP_PROXY`、禁用重定向；失败保留原 httpx 错误。字幕轨道查询和字幕文件下载仍走原流程。下文原有“不带 Cookie”描述仅适用于直接请求，恢复请求可以携带首页签发的匿名访客 Cookie，始终不使用账号凭据。
+
 - `downloader._extract_with_bilibili_retry` 包装原版 `YoutubeDL.extract_info`，供元数据解析与下载共用。仅在精确匹配 B 站主机、标准 BV 路径且原异常为 HTTP 412 时触发。
 - 独立 requests Session 访问 B 站首页取得匿名访客 Cookie，然后查询固定 `x/web-interface/view` 接口，验证返回 bvid 与输入相同、aid 为正整数，再通过原版 yt-dlp 解析 AV 地址；保留分 P 等查询参数。请求禁用重定向，15 秒超时，遵循 `YTDLP_PROXY`，不读取账号 Cookie，不修改或派生 yt-dlp 提取器。
 - 元数据查询失败保留原始异常；AV 解析仅重试一次。回归覆盖分 P 保留、视频身份校验及非 412/非 B 站不重试。

@@ -96,6 +96,41 @@ def test_network_error_returns_empty(monkeypatch):
     assert bilibili_subs.tracks(INFO) == {}
 
 
+@pytest.mark.parametrize("retry_ok", [True, False])
+def test_view_412_retries_with_anonymous_session(api, monkeypatch, retry_ok):
+    import json
+    api.routes["web-interface/view"] = Resp({}, 412)
+    calls = []
+
+    class Session:
+        headers = {}
+        proxies = {}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def get(self, url, **kw):
+            calls.append((url, kw))
+            assert kw["allow_redirects"] is False
+            if not retry_ok:
+                raise bilibili_subs.requests.ConnectionError("down")
+            resp = Resp(VIEW)
+            resp.content = json.dumps(VIEW).encode()
+            return resp
+
+    monkeypatch.setattr(bilibili_subs.requests, "Session", Session)
+    found = bilibili_subs.tracks(INFO)
+    if retry_ok:
+        assert "ai-zh" in found
+        assert [url for url, _ in calls] == ["https://www.bilibili.com/", bilibili_subs.VIEW_API]
+        assert calls[1][1]["params"] == {"bvid": INFO["id"]}
+    else:
+        assert found == {}
+
+
 def test_non_bilibili_is_ignored(api):
     assert bilibili_subs.tracks({"id": "x", "extractor_key": "Youtube"}) == {}
     assert api.calls == []

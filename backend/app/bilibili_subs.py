@@ -2,7 +2,8 @@
 
 yt-dlp reads subtitles from the player API, which answers `need_login_subtitle` without an
 account. The danmaku view endpoint still returns signed subtitle URLs anonymously, so when
-yt-dlp reports a login requirement we use it. No cookies or accounts are involved.
+yt-dlp reports a login requirement we use it. Metadata HTTP 412 gets one anonymous
+homepage-session retry; no account cookies or credentials are used.
 """
 import logging
 import re
@@ -10,7 +11,9 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import httpx
+import requests
 
+from . import config
 from .errors import VideoError
 from .subtitles import Cue, timestamp_from_ms, to_srt
 
@@ -28,6 +31,21 @@ log = logging.getLogger("freevideo.bilibili_subs")
 
 def _get(url: str, **kw) -> httpx.Response:
     r = httpx.get(url, headers=HEADERS, timeout=15, follow_redirects=False, **kw)
+    if url == VIEW_API and r.status_code == 412:
+        # The metadata endpoint may require an anonymous homepage visitor session
+        # even when the subtitle endpoint and signed subtitle file are accessible.
+        try:
+            with requests.Session() as session:
+                session.headers.update(HEADERS)
+                if config.YTDLP_PROXY:
+                    session.proxies.update(dict.fromkeys(("http", "https"), config.YTDLP_PROXY))
+                session.get("https://www.bilibili.com/", timeout=15, allow_redirects=False).raise_for_status()
+                retry = session.get(url, timeout=15, allow_redirects=False, **kw)
+                retry.raise_for_status()
+                return httpx.Response(retry.status_code, content=retry.content,
+                                      request=httpx.Request("GET", url))
+        except requests.RequestException:
+            pass  # Preserve the original HTTP error and the existing fallback behavior.
     r.raise_for_status()
     return r
 
