@@ -157,6 +157,67 @@ def test_friendly_errors(fake_ydl):
         downloader.parse("https://www.bilibili.com/video/BV1zz")
 
 
+@pytest.mark.parametrize("valid_identity", [True, False])
+def test_bilibili_412_retry_preserves_part(monkeypatch, valid_identity):
+    calls = []
+    original = DownloadError("HTTP Error 412: Precondition Failed")
+
+    class BlockedBV(FakeYDL):
+        def extract_info(self, url, download=False):
+            calls.append(url)
+            if "/video/BV" in url:
+                raise original
+            return INFO
+
+    class Response:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"code": 0, "data": {"bvid": "BV1KF1CzwE1x" if valid_identity else "other",
+                                        "aid": 117716094550434}}
+
+    class Session:
+        headers = {}
+        proxies = {}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def get(self, url, **kwargs):
+            assert url in {"https://www.bilibili.com/", downloader.bilibili_subs.VIEW_API}
+            return Response()
+
+    monkeypatch.setattr(downloader.requests, "Session", Session)
+    ydl = BlockedBV({})
+    url = "https://www.bilibili.com/video/BV1KF1CzwE1x/?p=2"
+    if valid_identity:
+        assert downloader._extract_with_bilibili_retry(ydl, url) is INFO
+        assert calls == [url, "https://www.bilibili.com/video/av117716094550434/?p=2"]
+    else:
+        with pytest.raises(DownloadError) as caught:
+            downloader._extract_with_bilibili_retry(ydl, url)
+        assert caught.value is original
+        assert calls == [url]
+
+
+@pytest.mark.parametrize("url,error", [
+    ("https://www.bilibili.com/video/BV1KF1CzwE1x/", "HTTP Error 404"),
+    ("https://example.com/video/BV1KF1CzwE1x/", "HTTP Error 412"),
+])
+def test_bilibili_retry_only_for_blocked_bv(monkeypatch, url, error):
+    def unexpected_session():
+        pytest.fail("Must not request Bilibili metadata")
+    monkeypatch.setattr(downloader.requests, "Session", unexpected_session)
+    ydl = FakeYDL({})
+    ydl.raise_error = DownloadError(error)
+    with pytest.raises(DownloadError):
+        downloader._extract_with_bilibili_retry(ydl, url)
+
+
 def test_srt_roundtrip():
     srt = "\ufeff1\n00:00:01,000 --> 00:00:02,000\n<i>hello</i>\n\n2\n00:00:02,000 --> 00:00:03,000\nhello\n\n3\n00:00:03,000 --> 00:00:04,500\nworld\n"
     cues = parse_srt(srt)

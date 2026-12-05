@@ -2,6 +2,9 @@
 import re
 from pathlib import Path
 from typing import Callable
+from urllib.parse import urlsplit, urlunsplit
+
+import requests
 
 from yt_dlp import YoutubeDL
 from yt_dlp.utils import DownloadError, ExtractorError
@@ -91,6 +94,37 @@ class _SubtitleDiagnostics:
             self.login_required = True
 
 
+def _extract_with_bilibili_retry(ydl, url: str):
+    """Retry a blocked BV page through its equivalent AV page, using stock yt-dlp."""
+    try:
+        return ydl.extract_info(url, download=False)
+    except (DownloadError, ExtractorError) as original:
+        parsed = urlsplit(url)
+        match = re.fullmatch(r"/video/(BV[0-9A-Za-z]{10})/?", parsed.path)
+        if (parsed.hostname not in {"www.bilibili.com", "bilibili.com", "m.bilibili.com"}
+                or not match or "HTTP Error 412" not in str(original)):
+            raise
+        # Obtain only anonymous visitor cookies; never use a Bilibili account.
+        try:
+            with requests.Session() as session:
+                session.headers.update(bilibili_subs.HEADERS)
+                if config.YTDLP_PROXY:
+                    session.proxies.update(dict.fromkeys(("http", "https"), config.YTDLP_PROXY))
+                session.get("https://www.bilibili.com/", timeout=15, allow_redirects=False).raise_for_status()
+                response = session.get(bilibili_subs.VIEW_API, params={"bvid": match[1]},
+                                       timeout=15, allow_redirects=False)
+                response.raise_for_status()
+                body = response.json()
+                data = body.get("data") or {}
+                aid = data.get("aid")
+                if body.get("code") != 0 or data.get("bvid") != match[1] or type(aid) is not int or aid <= 0:
+                    raise ValueError("Invalid Bilibili video identity")
+        except (requests.RequestException, ValueError, TypeError, AttributeError):
+            raise original
+        retry_url = urlunsplit(("https", "www.bilibili.com", f"/video/av{aid}/", parsed.query, ""))
+        return ydl.extract_info(retry_url, download=False)
+
+
 def extract_info(text: str, **opts) -> dict:
     url = extract_url(text)
     diagnostics = _SubtitleDiagnostics()
@@ -98,7 +132,7 @@ def extract_info(text: str, **opts) -> dict:
     options = {"writesubtitles": True, "writeautomaticsub": True, "logger": diagnostics, **opts}
     try:
         with YoutubeDL(base_opts(skip_download=True, **options)) as ydl:
-            info = _first_entry(ydl.extract_info(url, download=False))
+            info = _first_entry(_extract_with_bilibili_retry(ydl, url))
             if diagnostics.login_required:
                 found = bilibili_subs.tracks(info)
                 if found:
@@ -311,7 +345,7 @@ def download(text: str, outdir: Path, quality: int | None = None, kind: str = "v
         )
     try:
         with YoutubeDL(opts) as ydl:
-            info = _first_entry(ydl.extract_info(url, download=False))
+            info = _first_entry(_extract_with_bilibili_retry(ydl, url))
             state["stages"] = len(info.get("requested_formats") or [None])
             report(title=info.get("title"), thumbnail=info.get("thumbnail"))
             ydl.process_ie_result(info, download=True)
