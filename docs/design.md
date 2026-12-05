@@ -1,5 +1,11 @@
 # FreeVideo 方案设计文档
 
+## 2026-12-05 支付结果查询边界
+
+- `PayResult.vue` 使用 15 秒查询窗口和 8 秒 AbortController 单请求超时，轮询间隔仍为 2 秒；请求错误立即停止自动查询。pending/expired/error 均提供手动重新查询，paid/refund 保留原流程。
+- `accountApi.order(no, signal)` 透传取消信号，account.call 保留 AbortError，并在 JSON body 读取后检查取消状态；其他账户 API 无信号时行为不变。
+- 重查使用 generation 隔离旧请求和定时器，离页清理全部定时器并取消请求；窗口结束后不再将迟到响应写入页面。状态只读取服务端订单结果，不因前端超时改变付款/会员状态。
+
 ## 2026-12-05 抖音生产媒体兼容
 
 - `douyin.download` 将清理后的标题截断至 180 个 UTF-8 字节（忽略末尾不完整字符），再拼接视频 ID 和扩展名；解决 Linux errno 36 导致 acquire_audio 在识别前失败的问题。

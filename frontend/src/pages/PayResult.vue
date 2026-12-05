@@ -7,54 +7,91 @@ import { loadMembership } from '../membership.js'
 import { lastOrder } from '../payment.js'
 
 const POLL_MS = 2000
-const MAX_POLLS = 60
+const CHECK_WINDOW_MS = 15000
+const REQUEST_TIMEOUT_MS = 8000
 const route = useRoute()
 // ZPAY appends out_trade_no (and a signature we do not need) to return_url; the server state is authoritative.
 const number = String(route.query.out_trade_no || lastOrder() || '')
 const order = ref(null)
 const error = ref('')
-const polls = ref(0)
+const finished = ref(false)
 const checking = ref(false)
 let timer
+let deadlineTimer
+let requestTimer
+let controller
+let generation = 0
 let disposed = false
 
 const state = computed(() => {
   if (!number) return 'missing'
+  if (error.value) return 'error'
   if (!order.value) return error.value ? 'error' : 'checking'
-  if (order.value.status === 'pending') return polls.value >= MAX_POLLS ? 'timeout' : 'checking'
+  if (order.value.status === 'pending' && order.value.expired) return 'expired'
+  if (order.value.status === 'pending') return finished.value ? 'pending' : 'checking'
   return order.value.status
 })
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }) : '')
 
-async function check() {
+function stopPolling() {
   clearTimeout(timer)
+  clearTimeout(deadlineTimer)
+  clearTimeout(requestTimer)
+}
+
+async function check(current) {
   if (!number || disposed) return
   checking.value = true
+  const request = new AbortController()
+  controller = request
+  const timeout = setTimeout(() => request.abort(), REQUEST_TIMEOUT_MS)
+  requestTimer = timeout
   try {
-    order.value = await accountApi.order(number)
+    const result = await accountApi.order(number, request.signal)
+    if (disposed || current !== generation || finished.value) return
+    order.value = result
     error.value = ''
   } catch (e) {
-    error.value = e.message
-    if (e.status === 404) return
+    if (disposed || current !== generation || finished.value) return
+    error.value = e.name === 'AbortError' ? '查询超时，请稍后重新查询。暂时无法确认付款状态。' : e.message
+    finished.value = true
+    stopPolling()
+    return
   } finally {
-    checking.value = false
+    clearTimeout(timeout)
+    if (current === generation) checking.value = false
   }
-  if (disposed) return
-  if (order.value && order.value.status !== 'pending') {
+  if (disposed || current !== generation || finished.value) return
+  if (order.value && (order.value.status !== 'pending' || order.value.expired)) {
+    finished.value = true
+    stopPolling()
     if (order.value.status === 'paid') loadMembership()
     return
   }
-  polls.value += 1
-  if (polls.value < MAX_POLLS) timer = setTimeout(check, POLL_MS)
+  timer = setTimeout(() => check(current), POLL_MS)
 }
 
 function retry() {
-  polls.value = 0
-  check()
+  stopPolling()
+  controller?.abort()
+  const current = ++generation
+  finished.value = false
+  error.value = ''
+  order.value = null
+  if (!number || disposed) return
+  deadlineTimer = setTimeout(() => {
+    if (disposed || current !== generation) return
+    finished.value = true
+    checking.value = false
+    if (!order.value) error.value = '暂时无法确认付款状态，请稍后重新查询。'
+    clearTimeout(timer)
+    controller?.abort()
+  }, CHECK_WINDOW_MS)
+  check(current)
 }
 
-onMounted(check)
-onUnmounted(() => { disposed = true; clearTimeout(timer) })
+onMounted(retry)
+onUnmounted(() => { disposed = true; generation++; stopPolling(); controller?.abort() })
 </script>
 
 <template>
@@ -75,10 +112,15 @@ onUnmounted(() => { disposed = true; clearTimeout(timer) })
         <h1 class="mt-5 text-2xl font-extrabold text-slate-950">正在确认支付结果…</h1>
         <p class="mt-3 text-sm leading-6 text-slate-600">正在向支付平台核实订单，请勿重复付款。</p>
       </template>
-      <template v-else-if="state === 'timeout'">
+      <template v-else-if="state === 'pending'">
         <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-slate-100 text-slate-500"><Icon name="clock" :size="32" /></span>
-        <h1 class="mt-5 text-2xl font-extrabold text-slate-950">暂未查询到付款</h1>
-        <p class="mt-3 text-sm leading-6 text-slate-600">如果你已经完成付款，系统会在后台自动核对并开通，可稍后在个人中心查看订单。若未付款，可返回定价页重新发起。</p>
+        <h1 class="mt-5 text-2xl font-extrabold text-slate-950">订单待支付，暂未查询到付款</h1>
+        <p class="mt-3 text-sm leading-6 text-slate-600">本次自动查询已结束。如果尚未付款，可返回订单查看；如果已经付款，系统仍会在后台核对，请勿重复付款，可稍后重新查询。</p>
+      </template>
+      <template v-else-if="state === 'expired'">
+        <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-slate-100 text-slate-500"><Icon name="clock" :size="32" /></span>
+        <h1 class="mt-5 text-2xl font-extrabold text-slate-950">未支付，订单已超时</h1>
+        <p class="mt-3 text-sm leading-6 text-slate-600">如未付款，可返回定价页重新下单。如已完成付款，请先重新查询或在个人中心核对，请勿重复付款。</p>
       </template>
       <template v-else>
         <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-rose-100 text-rose-600"><Icon name="alert" :size="32" /></span>
@@ -87,7 +129,7 @@ onUnmounted(() => { disposed = true; clearTimeout(timer) })
       </template>
       <p v-if="number" class="mt-4 break-all text-xs text-slate-400">订单号 {{ number }}</p>
       <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
-        <button v-if="state === 'timeout' || state === 'error'" type="button" class="btn-primary min-h-11 rounded-xl px-5 font-bold disabled:opacity-60" :disabled="checking" @click="retry">{{ checking ? '查询中…' : '我已付款，重新检查' }}</button>
+        <button v-if="['pending', 'expired', 'error'].includes(state)" type="button" class="btn-primary min-h-11 rounded-xl px-5 font-bold disabled:opacity-60" :disabled="checking" @click="retry">{{ checking ? '查询中…' : '重新查询付款结果' }}</button>
         <RouterLink to="/account?section=membership" class="btn-ghost flex min-h-11 items-center justify-center px-5 font-semibold">查看会员与订单</RouterLink>
         <RouterLink v-if="state !== 'paid'" to="/pricing" class="btn-ghost flex min-h-11 items-center justify-center px-5 font-semibold">返回定价页</RouterLink>
       </div>

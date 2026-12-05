@@ -17,7 +17,7 @@ export function handleAuthRequired(requestSessionVersion) {
   account.markLoggedOut('expired')
 }
 
-async function call(path, { method = 'GET', body } = {}) {
+async function call(path, { method = 'GET', body, signal } = {}) {
   const sessionVersion = getAuthSessionVersion()
   let res
   try {
@@ -26,13 +26,16 @@ async function call(path, { method = 'GET', body } = {}) {
       headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: 'no-store',
+      signal,
     })
-  } catch {
+  } catch (cause) {
+    if (cause.name === 'AbortError') throw cause
     const error = new Error('网络连接失败，请检查网络后重试')
     error.status = 0
     throw error
   }
   const data = await res.json().catch(() => ({}))
+  if (signal?.aborted) throw new DOMException('Request aborted', 'AbortError')
   if (!res.ok) {
     const detail = Array.isArray(data.detail) ? '请求参数有误' : data.detail
     const error = new Error(detail || `请求失败（${res.status}）`)
@@ -51,7 +54,7 @@ export const accountApi = {
   membership: () => call('/api/account/membership'),
   plans: () => call('/api/plans'),
   createOrder: (plan, payType = 'alipay', quote = {}) => call('/api/pay/orders', { method: 'POST', body: { plan, pay_type: payType, ...quote } }),
-  order: (no) => call(`/api/pay/orders/${encodeURIComponent(no)}`),
+  order: (no, signal) => call(`/api/pay/orders/${encodeURIComponent(no)}`, { signal }),
   orders: () => call('/api/pay/orders'),
   history: (params) => call(`/api/account/history?${new URLSearchParams(params)}`),
   hideHistory: (id) => call(`/api/account/history/${encodeURIComponent(id)}`, { method: 'DELETE' }),
