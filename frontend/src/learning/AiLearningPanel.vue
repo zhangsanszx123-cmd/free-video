@@ -19,6 +19,7 @@ const emit = defineEmits(['seek', 'notify', 'transcribed'])
 
 const rootEl = useTemplateRef('panel-root')
 const chatListEl = useTemplateRef('chat-list')
+const chatInputEl = useTemplateRef('chat-input')
 
 const activeTab = ref('summary')
 const mode = ref('general')
@@ -40,6 +41,22 @@ const chatMessages = ref([])
 const chatInput = ref('')
 const chatLoading = ref(false)
 const chatError = ref('')
+const questionsExpanded = ref(false)
+
+function resizeChatInput() {
+  const input = chatInputEl.value
+  if (!input || !input.clientWidth) return
+  input.style.height = 'auto'
+  input.style.height = `${Math.min(input.scrollHeight + 2, 170)}px`
+}
+
+function onChatKeydown(event) {
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  sendChat()
+}
+
+watch([chatInput, activeTab], () => nextTick(resizeChatInput), { flush: 'post' })
 
 const needAsr = ref(null)
 const asrBusy = ref(false)
@@ -128,6 +145,7 @@ function resetState() {
   chatMessages.value = []
   chatInput.value = ''
   chatError.value = ''
+  questionsExpanded.value = false
   needAsr.value = null
   uncertainJob.value = ''
   asrMessage.value = ''
@@ -705,10 +723,15 @@ function exportNotes(ext = 'md') {
           </button>
         </div>
         <div class="flex flex-wrap gap-1.5">
-          <button v-for="q in suggestedQuestions" :key="q" type="button" :disabled="chatLoading || !aiEnabled"
+          <button v-for="q in (questionsExpanded ? suggestedQuestions : suggestedQuestions.slice(0, 2))" :key="q" type="button" :disabled="chatLoading || !aiEnabled"
             class="rounded-full border border-indigo-100 bg-indigo-50/70 px-3 py-1.5 text-left text-xs font-medium text-indigo-700 transition hover:border-indigo-300 hover:bg-indigo-100 disabled:opacity-50"
             @click="sendChat(q)">
             {{ q }}
+          </button>
+          <button v-if="suggestedQuestions.length > 2" type="button" :aria-expanded="questionsExpanded"
+            class="min-h-11 px-2 text-xs font-medium text-slate-500 hover:text-indigo-600"
+            @click="questionsExpanded = !questionsExpanded">
+            {{ questionsExpanded ? '收起问题' : `更多问题（${suggestedQuestions.length - 2}）` }}
           </button>
         </div>
       </div>
@@ -738,15 +761,22 @@ function exportNotes(ext = 'md') {
       </p>
 
       <!-- Question Input -->
-      <form class="flex gap-2" @submit.prevent="sendChat()">
-        <input v-model="chatInput" type="text" maxlength="1000"
-          placeholder="针对视频中的概念、细节或结论继续提问…"
-          class="input-control flex-1 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm" />
-        <button type="submit" :disabled="!chatInput.trim() || chatLoading || !aiEnabled || !info?.url"
-          class="btn-primary inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-4 text-xs font-bold sm:text-sm">
-          <LearnIcon :name="chatLoading ? 'loader' : 'send'" :size="14" :class="{ 'animate-spin': chatLoading }" />
-          <span>发送</span>
-        </button>
+      <form class="rounded-2xl border border-indigo-100 bg-white p-3 sm:p-3.5" @submit.prevent="sendChat()">
+        <label class="block text-xs font-semibold text-slate-600">
+          继续追问
+          <textarea ref="chat-input" v-model="chatInput" rows="3" maxlength="1000"
+            placeholder="针对这个视频，你还想了解什么？"
+            class="input-control mt-2 block min-h-[98px] max-h-[170px] w-full resize-none overflow-y-auto rounded-xl px-3 py-3 text-sm leading-6 font-normal"
+            @keydown="onChatKeydown" />
+        </label>
+        <div class="mt-2.5 flex items-center justify-between gap-3">
+          <span class="text-xs leading-5 text-slate-400"><span class="hidden sm:inline">Enter 发送 · Shift + Enter 换行</span><span class="sm:hidden">支持多行输入</span></span>
+          <button type="submit" :disabled="!chatInput.trim() || chatLoading || asrBusy || !aiEnabled || !info?.url"
+            class="btn-primary inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-5 text-sm font-bold">
+            <LearnIcon :name="chatLoading ? 'loader' : 'send'" :size="14" :class="{ 'animate-spin': chatLoading }" />
+            <span>发送</span>
+          </button>
+        </div>
       </form>
     </div>
   </section>

@@ -1,5 +1,10 @@
 # FreeVideo 方案设计文档
 
+## 2026-12-05 AI 追问多行输入区
+
+- `AiLearningPanel.vue` 使用带可见标签的 textarea（rows=3），在输入和切换标签页后测量 scrollHeight，高度限制为 98–170px（24px 行高、3–6 行）；发送按钮位于下方右侧，桌面显示键盘提示，移动端使用换行提示。
+- 键盘处理跳过 IME composing/229 和 Shift + Enter；普通 Enter 阻止换行并复用 sendChat。建议问题默认取前 2 条，展开状态在 resetState 时清空。聊天 API 与额度逻辑沿用原实现。
+
 ## 2026-12-05 B 站 BV/AV 有界重试
 
 - `bilibili_subs._get` 对固定视频信息 `VIEW_API` 的 HTTP 412 增加一次匿名首页 Session 重试，遵循 `YTDLP_PROXY`、禁用重定向；失败保留原 httpx 错误。字幕轨道查询和字幕文件下载仍走原流程。下文原有“不带 Cookie”描述仅适用于直接请求，恢复请求可以携带首页签发的匿名访客 Cookie，始终不使用账号凭据。
