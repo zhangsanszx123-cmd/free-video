@@ -185,7 +185,10 @@ def download(url: str, outdir: Path, kind: str = "video", report: Report = lambd
     info = summarize(detail, url)
     report(title=info["title"], thumbnail=info["thumbnail"])
     outdir.mkdir(parents=True, exist_ok=True)
-    name = f"{SAFE_NAME_RE.sub('_', info['title'])[:80].strip()} [{info['id']}]"
+    # Linux limits each filename to 255 bytes, not 255 Unicode characters.
+    # Leave room for the video ID, extensions and possible temporary suffixes.
+    title = SAFE_NAME_RE.sub('_', info['title']).encode('utf-8')[:180].decode('utf-8', errors='ignore').strip()
+    name = f"{title or '抖音作品'} [{info['id']}]"
     mp4 = outdir / f"{name}.mp4"
     _stream(_play_urls(detail), mp4, report)
     if kind != "audio":

@@ -1,5 +1,11 @@
 # FreeVideo 方案设计文档
 
+## 2026-12-05 抖音生产媒体兼容
+
+- `douyin.download` 将清理后的标题截断至 180 个 UTF-8 字节（忽略末尾不完整字符），再拼接视频 ID 和扩展名；解决 Linux errno 36 导致 acquire_audio 在识别前失败的问题。
+- `useDouyinPreview` 在工作台和首页对 Douyin 自动提交现有 `/api/download` 视频任务，通过 pollJob 等待 ready，再以 `/api/jobs/{id}/file` 作为原生 video src；首页音频预览复用 MP4 音轨，不把带平台/IP 限制的抖音 CDN URL直接作为浏览器播放地址。复用现有队列、下载限额、文件大小限制、FileResponse Range 和清理机制，不增加通用 URL 代理。准备成功后的首页视频下载复用缓存文件。
+- 独立预览版本号和轮询取消函数隔离切换视频、离页和迟到响应；工作台准备过程中暂存定位时间，loadedmetadata 后定位。文件过期/加载错误提供显式重新准备入口，不无限自动重试。媒体预览不提交 ASR，首页保留既有字幕优先/缺字幕自动识别流程，工作台保留确认识别；工作台可重试识别失败时恢复按钮，但不重发 SUBMISSION_UNCERTAIN。已接受的后台下载任务继续完成并由既有清理器回收。
+
 ## 2026-12-05 工作台静音自动播放及 AV 定位
 
 - `videoEmbed.bilibiliEmbedUrl` 支持从固定 B 站主机的 `/video/av<aid>/` 路径读取字符串 aid，避免数值精度问题；支持 muted 参数，保持 p/t 校验，不传覆盖 p 的 cid。首页共享 AV 支持，保留首页原有手动播放策略。

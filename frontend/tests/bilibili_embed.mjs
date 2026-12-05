@@ -7,6 +7,7 @@ import { bilibiliEmbedUrl } from '../src/learning/videoEmbed.js'
 // Run each component's real setup and seek handler without mounting a remote player.
 // Browser-level rendering is checked separately by the mocked UI regression suite.
 globalThis.BroadcastChannel = class { postMessage() {} }
+const { useDouyinPreview } = await import('../src/learning/useDouyinPreview.js')
 const timestampHelpers = await import('../src/learning/learnApi.js')
 
 const BVID = 'BV1mAAmzqEfP'
@@ -32,6 +33,7 @@ async function previewComponent(relativePath, rawUrl) {
     fmt: { duration: (seconds) => String(seconds) },
     ...timestampHelpers,
     bilibiliEmbedUrl,
+    useDouyinPreview,
   }
   const expose = workbench
     ? 'info.value = initialInfo; return { src: bilibiliIframeSrc, seek: handleSeek }'

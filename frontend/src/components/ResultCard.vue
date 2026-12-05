@@ -6,6 +6,7 @@ import TranscriptPanel from './TranscriptPanel.vue'
 import AiLearningPanel from '../learning/AiLearningPanel.vue'
 import { extractBilibiliBvid, extractYoutubeId, formatTs, platformTimeUrl } from '../learning/learnApi.js'
 import { bilibiliEmbedUrl } from '../learning/videoEmbed.js'
+import { useDouyinPreview } from '../learning/useDouyinPreview.js'
 import { api, fileUrl, fmt, pollJob, triggerDownload } from '../api.js'
 import { ui } from '../store.js'
 import { openAuth } from '../account.js'
@@ -17,6 +18,8 @@ const props = defineProps({
   activeView: { type: String, default: 'download' },
   autoSummarizeSeq: { type: Number, default: 0 },
 })
+const { isDouyin, url: douyinPreviewUrl, busy: previewBusy, error: previewError,
+  prepare: preparePreview, failed: onPreviewError } = useDouyinPreview(() => props.info)
 const emit = defineEmits(['update:activeView'])
 
 const downloadVideoEl = useTemplateRef('download-video')
@@ -24,6 +27,14 @@ const aiVideoEl = useTemplateRef('ai-video')
 const aiSeekStatus = ref('')
 const embedSeekSec = ref(0)
 const embedAutoplay = ref(false)
+const pendingPreviewSeek = ref(null)
+
+function onAiPreviewReady() {
+  if (!isDouyin.value || pendingPreviewSeek.value === null || !aiVideoEl.value) return
+  aiVideoEl.value.currentTime = pendingPreviewSeek.value
+  pendingPreviewSeek.value = null
+  aiVideoEl.value.play?.().catch(() => {})
+}
 
 const quality = ref(null)
 const videoJob = ref(null)
@@ -97,6 +108,7 @@ function extractTagsFromText(...texts) {
 const tags = computed(() => extractTagsFromText(props.info?.title, props.info?.description))
 
 const videoPreviewUrl = computed(() => {
+  if (isDouyin.value) return douyinPreviewUrl.value
   if (videoJob.value?.ready) return fileUrl(videoJob.value.id)
   return props.info?.direct?.url || ''
 })
@@ -119,6 +131,7 @@ const youtubeIframeSrc = computed(() => {
 
 const audioPreviewUrl = computed(() => {
   if (audioJob.value?.ready) return fileUrl(audioJob.value.id)
+  if (isDouyin.value) return douyinPreviewUrl.value
   return props.info?.audio_url || props.info?.direct?.url || ''
 })
 
@@ -141,6 +154,7 @@ watch(() => props.info, (info) => {
   error.value = ''
   aiSeekStatus.value = ''
   embedSeekSec.value = 0
+  pendingPreviewSeek.value = null
   embedAutoplay.value = false
   syncedTranscriptResult.value = null
   if (!info) return
@@ -170,6 +184,12 @@ function seekAiVideo(seconds) {
   const totalLabel = props.info?.duration ? ` / ${fmt.duration(props.info.duration)}` : ''
   aiSeekStatus.value = `▶ 已跳播 · ${tsLabel}${totalLabel}`
   const v = aiVideoEl.value
+  if (isDouyin.value && (previewBusy.value || previewError.value || !v?.getAttribute('src'))) {
+    pendingPreviewSeek.value = sec
+    if (!previewBusy.value) preparePreview()
+    notify(`视频准备完成后将定位至 ${tsLabel}`)
+    return
+  }
   if (v && v.getAttribute('src')) {
     v.currentTime = sec
     v.play?.().catch(() => {})
@@ -215,6 +235,11 @@ function copyAllImageLinks() {
 
 async function startVideoDownload() {
   if (!props.info || videoDownloading.value) return
+  if (isDouyin.value && douyinPreviewUrl.value && !previewError.value) {
+    triggerDownload(douyinPreviewUrl.value)
+    return
+  }
+  if (isDouyin.value && previewBusy.value) return notify('正在准备页内视频，请稍候再下载')
   error.value = ''
   videoSubmitting.value = true
   const current = requestVersion
@@ -440,6 +465,10 @@ onUnmounted(() => {
 
       <!-- Card Body -->
       <div class="space-y-4 p-4 sm:p-5 md:p-6">
+        <div v-if="isDouyin && (previewBusy || previewError)" class="rounded-xl bg-indigo-50 px-4 py-3 text-sm text-indigo-700" role="status">
+          {{ previewBusy ? '正在准备页内视频和音频预览…' : previewError }}
+          <button v-if="previewError" type="button" class="min-h-11 px-2 font-semibold underline" @click="preparePreview">重新准备视频</button>
+        </div>
         <!-- Loading / Waiting State -->
         <div v-if="loading" class="rounded-lg border border-blue-200 bg-blue-50 p-4">
           <div class="flex items-center gap-3">
@@ -567,6 +596,7 @@ onUnmounted(() => {
                     v-if="videoPreviewUrl"
                     ref="download-video"
                     :src="videoPreviewUrl"
+                    @error="onPreviewError"
                     :poster="thumb"
                     controls
                     preload="metadata"
@@ -639,6 +669,7 @@ onUnmounted(() => {
                 <audio
                   v-else
                   :src="audioPreviewUrl"
+                  @error="onPreviewError"
                   controls
                   preload="none"
                   class="w-full"
@@ -734,6 +765,8 @@ onUnmounted(() => {
                 v-if="videoPreviewUrl"
                 ref="ai-video"
                 :src="videoPreviewUrl"
+                @error="onPreviewError"
+                @loadedmetadata="onAiPreviewReady"
                 :poster="thumb"
                 controls
                 preload="metadata"

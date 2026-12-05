@@ -8,6 +8,7 @@ import AiLearningPanel from '../AiLearningPanel.vue'
 import { extractBilibiliBvid, extractYoutubeId, formatTs } from '../learnApi.js'
 import { bilibiliEmbedUrl } from '../videoEmbed.js'
 import { fmt } from '../../api.js'
+import { useDouyinPreview } from '../useDouyinPreview.js'
 import { useParseRequest } from '../../useParseRequest.js'
 import { account, openAuth } from '../../account.js'
 
@@ -31,6 +32,17 @@ let toastTimer = null
 let disposed = false
 const checking = ref(false)
 let actionVersion = 0
+const { isDouyin, url: previewUrl, busy: previewBusy, error: previewError,
+  prepare: preparePreview, failed: onPreviewError } = useDouyinPreview(() => info.value)
+let previewSeek = 0
+const nativePreviewUrl = computed(() => isDouyin.value ? previewUrl.value : info.value?.direct?.url || '')
+watch(() => info.value?.url, () => { previewSeek = 0 }, { flush: 'sync' })
+
+function onPreviewReady() {
+  if (!isDouyin.value || !videoEl.value) return
+  videoEl.value.currentTime = previewSeek
+  videoEl.value.play?.().catch(() => {})
+}
 
 function showToast(msg) {
   clearTimeout(toastTimer)
@@ -104,7 +116,19 @@ async function startParse() {
 
 function handleSeek(seconds) {
   const sec = Math.max(0, Math.floor(Number(seconds) || 0))
-  if (info.value?.direct?.url && videoEl.value) {
+  if (isDouyin.value) {
+    previewSeek = sec
+    if (previewBusy.value) {
+      showToast(`视频准备完成后将定位至 ${formatTs(sec)}`)
+      return
+    }
+    if (!previewUrl.value || previewError.value) {
+      preparePreview()
+      showToast('正在重新准备页内视频，完成后自动定位')
+      return
+    }
+  }
+  if (nativePreviewUrl.value && videoEl.value) {
     videoEl.value.currentTime = sec
     videoEl.value.play?.().catch(() => {})
     showToast(`已定位至 ${formatTs(sec)}`)
@@ -220,7 +244,8 @@ onUnmounted(() => { disposed = true; clearTimeout(toastTimer) })
           <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <!-- Media Player -->
             <div class="aspect-video w-full bg-slate-950">
-              <video v-if="info.direct?.url" ref="native-video" :src="info.direct.url" :poster="thumbUrl"
+              <video v-if="nativePreviewUrl" ref="native-video" :src="nativePreviewUrl" :poster="thumbUrl"
+                @loadedmetadata="onPreviewReady" @error="onPreviewError"
                 controls autoplay muted playsinline preload="metadata" referrerpolicy="no-referrer" class="h-full w-full object-contain"></video>
               <iframe v-else-if="bilibiliIframeSrc" :key="`${bilibiliIframeSrc}:${embedSeekRevision}`" :src="bilibiliIframeSrc"
                 class="h-full w-full border-0" allow="autoplay; fullscreen"
@@ -228,6 +253,13 @@ onUnmounted(() => { disposed = true; clearTimeout(toastTimer) })
               <iframe v-else-if="youtubeIframeSrc" :key="`${youtubeIframeSrc}:${embedSeekRevision}`" :src="youtubeIframeSrc"
                 class="h-full w-full border-0" allow="autoplay; encrypted-media; fullscreen"
                 title="YouTube 视频播放器"></iframe>
+              <div v-else-if="isDouyin" class="relative flex h-full w-full items-center justify-center">
+                <img v-if="thumbUrl" :src="thumbUrl" alt="视频封面" referrerpolicy="no-referrer" class="absolute h-full w-full object-contain opacity-40" />
+                <div class="relative px-5 text-center text-sm text-white">
+                  <p v-if="previewBusy" role="status">正在准备页内播放视频…</p>
+                  <template v-else><p>{{ previewError || '视频暂未准备好' }}</p><button type="button" class="btn-primary mt-3 min-h-11 rounded-xl px-4" @click="preparePreview">重新准备视频</button></template>
+                </div>
+              </div>
               <div v-else class="relative flex h-full w-full items-center justify-center">
                 <img v-if="thumbUrl" :src="thumbUrl" :alt="info.title" referrerpolicy="no-referrer" class="h-full w-full object-cover opacity-70" />
                 <a :href="info.url" target="_blank" rel="noopener"
@@ -235,6 +267,10 @@ onUnmounted(() => { disposed = true; clearTimeout(toastTimer) })
                   <LearnIcon name="external" :size="14" /> 打开原视频观看
                 </a>
               </div>
+            </div>
+
+            <div v-if="isDouyin && previewUrl && previewError" class="bg-amber-50 px-4 py-3 text-xs text-amber-800" role="alert">
+              {{ previewError }} <button type="button" class="min-h-11 font-semibold underline" @click="preparePreview">重新准备视频</button>
             </div>
 
             <div class="p-4">

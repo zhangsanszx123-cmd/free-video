@@ -53,6 +53,15 @@ def test_friendly_error():
     assert "接口可能已更新" in douyin.friendly_error(Exception("403"))
 
 
+def test_download_long_chinese_title_fits_linux_filename(monkeypatch, tmp_path):
+    monkeypatch.setattr(douyin, 'fetch_detail', lambda url: {**DETAIL, 'desc_raw': '很长的中文视频标题' * 30})
+    monkeypatch.setattr(douyin, '_stream', lambda urls, dest, report: dest.write_bytes(b'video'))
+    path = douyin.download('https://www.douyin.com/video/6915675899241450760', tmp_path)
+    assert path.read_bytes() == b'video'
+    assert len(path.name.encode('utf-8')) <= 255
+    assert path.name.endswith('[6915675899241450760].mp4')
+
+
 def test_fetch_detail_retries_with_fresh_cookie(monkeypatch):
     calls = []
 

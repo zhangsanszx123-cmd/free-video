@@ -47,7 +47,8 @@ const filteredLines = computed(() => {
   return parsedLines.value.filter((item) => item.text.toLowerCase().includes(q) || item.ts.includes(q))
 })
 
-const canManualAsr = computed(() => ['NO_SUBTITLES', 'EMPTY_SUBTITLES', 'ASR_REQUIRED'].includes(errorCode.value))
+const canManualAsr = computed(() => ['NO_SUBTITLES', 'EMPTY_SUBTITLES', 'ASR_REQUIRED'].includes(errorCode.value)
+  || (job.value?.status === 'error' && job.value.retryable && errorCode.value !== 'SUBMISSION_UNCERTAIN'))
 
 function stopPending() {
   abortCtrl?.abort()
