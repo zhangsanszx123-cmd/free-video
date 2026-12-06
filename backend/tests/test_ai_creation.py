@@ -181,6 +181,13 @@ def test_validation_origin_rate_limit_and_disabled_service(client, monkeypatch):
     too_long = client.post("/api/create/generate", json={"reference_text": "字" * 5001})
     assert too_long.status_code == 422
 
+    # Extra instruction up to 1000 chars accepted; 1001 chars rejected with 422
+    too_long_inst = client.post(
+        "/api/create/generate",
+        json={"reference_text": "这是一段足够长度的参考文案素材内容", "instruction": "要" * 1001},
+    )
+    assert too_long_inst.status_code == 422
+
     # Unlisted model rejected with 422
     bad_model = client.post(
         "/api/create/generate",

@@ -37,7 +37,7 @@ class CreateViralReq(BaseModel):
     style: ai_creation.StyleKey = "rewrite"
     tone: ai_creation.ToneKey = "sharp"
     length: ai_creation.LengthKey = "500"
-    instruction: str = Field(default="", max_length=300)
+    instruction: str = Field(default="", max_length=1000)
 
 
 def reset_limits() -> None:

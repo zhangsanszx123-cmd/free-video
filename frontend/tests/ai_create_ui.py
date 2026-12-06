@@ -166,6 +166,8 @@ class AiCreateUITest(unittest.TestCase):
                 expect(select).to_have_value("deepseek")
                 expect(page.locator("#target-length-select")).to_have_value("500")
                 expect(page.locator("#reference-copy-input")).to_have_attribute("maxlength", "5000")
+                expect(page.locator("#extra-instruction-input")).to_have_attribute("maxlength", "1000")
+                expect(page.locator("#extra-instruction-input")).to_have_attribute("rows", "3")
 
                 # Spacious textarea (>= 200px tall)
                 ta_box = page.locator("#reference-copy-input").bounding_box()
@@ -244,7 +246,8 @@ class AiCreateUITest(unittest.TestCase):
             page.get_by_role("radio", name="前3秒强钩子重构").click()
             page.get_by_role("radio", name="亲切走心").click()
             page.locator("#target-length-select").select_option("800")
-            page.locator("#extra-instruction-input").fill("面向自媒体新手，真诚接地气")
+            long_inst = "1. 第一句话直接抛出反常识观点\n2. 面向自媒体新手，真诚接地气：" + ("干货细节" * 90)
+            page.locator("#extra-instruction-input").fill(long_inst)
             page.locator("#creation-model-select").select_option("gpt-6.2-sol")
 
             page.get_by_role("button", name="一键生成爆款文案").click()
@@ -259,6 +262,7 @@ class AiCreateUITest(unittest.TestCase):
             self.assertEqual(req["style"], "hook")
             self.assertEqual(req["tone"], "warm")
             self.assertEqual(req["length"], "800")
+            self.assertEqual(req["instruction"], long_inst)
 
             # 1) Standalone Script Copy: MUST contain pure script ONLY (no titles/ending)
             script_region.get_by_role("button", name="复制正文").click()

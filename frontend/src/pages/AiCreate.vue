@@ -503,18 +503,23 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- Extra Instruction -->
-          <div class="grid grid-cols-1 items-start gap-2 sm:grid-cols-[84px_1fr] sm:items-center">
-            <label for="extra-instruction-input" class="text-xs font-bold text-slate-700 sm:text-sm">补充要求</label>
-            <input
-              id="extra-instruction-input"
-              v-model="instruction"
-              :disabled="loading"
-              type="text"
-              maxlength="300"
-              placeholder="选填：如面向宝妈/职场新人、突出零成本实操、避免焦虑词等"
-              class="input-control min-h-11 w-full rounded-xl px-3.5 py-2 text-sm text-slate-800 placeholder-slate-400"
-            />
+          <!-- Extra Instruction (3-row multiline textarea, up to 1000 chars) -->
+          <div class="grid grid-cols-1 items-start gap-2 sm:grid-cols-[84px_1fr]">
+            <label for="extra-instruction-input" class="text-xs font-bold text-slate-700 sm:pt-2.5 sm:text-sm">补充要求</label>
+            <div>
+              <textarea
+                id="extra-instruction-input"
+                v-model="instruction"
+                :disabled="loading"
+                rows="3"
+                maxlength="1000"
+                placeholder="选填：如 1. 第一句话直接抛出反常识观点；2. 面向职场新人、突出零成本实操、避免焦虑词等"
+                class="input-control min-h-[92px] w-full resize-y rounded-xl px-3.5 py-2.5 text-sm leading-6 text-slate-800 placeholder-slate-400"
+              ></textarea>
+              <div class="mt-1 flex justify-end text-xs tabular-nums text-slate-400">
+                {{ instruction.length }} / 1000 字
+              </div>
+            </div>
           </div>
         </div>
 
