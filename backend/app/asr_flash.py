@@ -86,7 +86,7 @@ class FunASRFlash:
                               headers={"Authorization": f"Bearer {config.DASHSCOPE_API_KEY}",
                                        "X-DashScope-SSE": "enable"}, json=payload,
                               timeout=httpx.Timeout(min(config.ASR_TIMEOUT, 180), connect=20, write=60)) as response:
-                if response.status_code in (400, 401, 403, 404, 422, 429):
+                if response.status_code in (400, 401, 403, 404, 413, 422, 429):
                     code = "CLOUD_AUTH" if response.status_code in (401, 403) else "CLOUD_REJECTED"
                     raise TranscriptionError(code, "识别请求被拒绝，请检查 Key、模型权限和地域配置")
                 if response.is_error:

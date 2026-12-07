@@ -612,6 +612,8 @@ B 站匿名字幕兜底（`bilibili_subs.py`）：yt-dlp 报告登录字幕警�
 
 ## 8. 视频转文字扩展（v1.2）
 
+2026-12-07 当前默认：`asr_qwen_filetrans.py`，注册名 `qwen-asr-filetrans`，模型 `qwen3-asr-flash-filetrans`（异步文件转写 `file` 账本类型，北京单价 `0.00022 元/秒`）。依然只需 `DASHSCOPE_API_KEY`：未配置自有 `OSS_BUCKET` 时，`storage.DashScopeStorage` 通过 `GET /api/v1/uploads?action=getPolicy` 将单条 16kHz/64kbps MP3 二进制直传百炼 48 小时暂存区（校验 `https://*.aliyuncs.com` 上传域名），以 `oss://...` + `X-DashScope-OssResourceResolve: enable` 提交异步任务并持久化云端 `task_id`。开启 `enable_words=true` 提取毫秒级句/词时间轴（兼容 0 时长单字帧与中英文空格）；百炼返回的 `http://*.aliyuncs.com` 签名结果地址统一升级为 `https://` 下载。上传阶段失败直接释放额度并允许重试；提交后轮询超时或容器重启均可通过后台 `reconcile()` 或用户点击「查看处理状态」按 `task_id` 自动恢复 MySQL 记录与结算预占额度。`paraformer`（`paraformer-v2`）文件适配器同样复用该免 OSS 临时上传能力；此前 `fun-asr-flash` 与 `paraformer-realtime` 仍保留可选。以下为此前历史实现记录：
+
 2026-11-08 当前默认：`asr_flash.py`，注册名 `fun-asr-flash`，模型 `fun-asr-flash-2026-06-15`。经 HTTPS/Base64 发送 MP3/WAV，只需百炼 Key；SSE 按起始时间替换累计快照，校验全文与真实词时间戳。使用 `direct-http` 账本类型，请求前持久化；明确拒绝释放额度，断线或不完整结果保留预占且不重发，重启不把请求标识当作可查询文件任务。
 
 用户确认速度优先。超过 5 分钟先准备全部连续 280 秒 WAV 分段，默认每视频并发两段（可配置 1–4），按原顺序及采样偏移合并。预算按各段向上取整秒数总和预占，按每段最大 usage 向上取整后结算。部分失败保留已完成段费用，禁止整条重试；任何未决段保留整条预占。默认任务并发 2，最多同时 4 个云请求。MP3/PCM/分段 WAV 终态清理。无采样缺口或重叠，边界准确性待人工验收。下述实时方案为此前实现，仍可显式选择，但不再是默认；最新配置见配置指南。

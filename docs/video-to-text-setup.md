@@ -1,17 +1,16 @@
 # 视频转文字：只需一个 API Key
 
-2026-11-08：默认已切换 `fun-asr-flash-2026-06-15`，超过 5 分钟自动分段并发识别。只需现有百炼北京地域 Key，无需 OSS 或 AccessKey。
+2026-12-07：默认已升级为百炼千问3异步文件转写 **`qwen3-asr-flash-filetrans`**（`ASR_PROVIDER=qwen-asr-filetrans`）。依然只需现有百炼北京地域 `DASHSCOPE_API_KEY`，无需开通私有 OSS 或 AccessKey；整条 64kbps MP3 二进制通过百炼免费临时上传区直传并拿到异步 `task_id`，不再需要 5 分钟 WAV 分段与 Base64 膨胀，轮询超时或重启后也能通过 `task_id` 自动对账恢复结果。
 
 ## 配置与启动
 
 在 [backend/.env](../backend/.env) 填入 `DASHSCOPE_API_KEY`。本机已填写并保留，无需重填。不要把凭证发到聊天或提交 Git；DeepSeek Key 不能代替百炼 Key。
 
 ```dotenv
-ASR_PROVIDER=fun-asr-flash
-ASR_MODEL=fun-asr-flash-2026-06-15
+ASR_PROVIDER=qwen-asr-filetrans
+ASR_MODEL=qwen3-asr-flash-filetrans
 ASR_PRICE_PER_SECOND=0.00022
-ASR_TIMEOUT=180
-ASR_SEGMENT_WORKERS=2
+ASR_TIMEOUT=600
 ```
 
 其余参数见 [.env.example](../backend/.env.example)。旧配置若显式指定 Paraformer，需同时更新模型、单价和超时，并重启后端。

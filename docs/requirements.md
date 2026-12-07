@@ -1,5 +1,13 @@
 # FreeVideo 需求分析文档
 
+## 2026-12-07 语音识别升级至百炼 Qwen3-ASR-Flash-Filetrans 异步接口
+
+- 默认云端语音识别从同步 Base64 接口（`fun-asr-flash-2026-06-15`）升级为百炼异步文件转写接口（`ASR_PROVIDER=qwen-asr-filetrans`，默认模型 `qwen3-asr-flash-filetrans`，北京单价保持 `0.00022 元/秒`）。
+- 依然只需配置 `DASHSCOPE_API_KEY`，无需开通私有 OSS：未配置自定义 OSS Bucket 时，通过百炼官方 `/api/v1/uploads` 获取临时凭证直传 64kbps MP3 二进制文件至 48 小时暂存区（`oss://dashscope-instant/...`），并在提交异步任务时携带 `X-DashScope-OssResourceResolve: enable`；若配置了自有 OSS 则仍使用私有 V4 签名上传并终态删除。原 `paraformer`（`paraformer-v2` 等）适配器同步支持免 OSS 临时上传，旧 `fun-asr-flash` 与 `paraformer-realtime` 保留可切换。
+- 单条长音频（最长 60 分钟/100MB MP3）直接整条上传并提交异步 `task_id`，不再按 5 分钟切分未压缩 WAV + Base64 并发上传，消除轻量服务器上行带宽饱和导致的 `WriteTimeout` 与永久冻结。
+- 开启 `enable_words=true` 获取毫秒级句子与字词时间戳，按标点与长度切分为可读字幕行并保留英文/中英混排词间空格。
+- 轮询超时或容器重启后，`reconcile()` 与前端「查看处理状态」（`GET /api/transcriptions/{id}` 按需节流对账）均可凭持久化的 `task_id` 自动查询云端最终状态、恢复并落库文稿及结算用户预占额度。
+
 ## 2026-12-05 AI 爆款文案创作（ToAPIs 多模型与分级额度）
 
 - 新增独立页面 `/create`（「AI 爆款文案创作」），顶部导航与页脚新增「AI 创作」入口；采用上下居中单栏布局、加高参考文案输入框（上限 5000 字）与底部大模型下拉选择框，生成结果直接在配置卡正下方流式展开。

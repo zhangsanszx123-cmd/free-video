@@ -17,7 +17,7 @@ import wave
 from . import asr, config, downloader, membership
 from .asr_ledger import Ledger
 from .errors import AccountError, EmptySubtitles, NoSubtitles, TranscriptionError, VideoError
-from .storage import TemporaryStorage
+from .storage import DashScopeStorage, TemporaryStorage, oss_configured
 from .subtitles import parse_srt, to_plain_text, to_srt
 
 log = logging.getLogger("freevideo.transcriptions")
@@ -177,6 +177,7 @@ class TranscriptionManager:
         self._stop = threading.Event()
         self._maintenance = None
         self.recovery_ready = False
+        self._reconcile_probes: dict[str, float] = {}
 
     def submit(self, owner, url, lang=None, allow_asr=False, *, job_id=None, on_accept=None, max_duration=None):
         url = downloader.extract_url(url)
@@ -250,6 +251,23 @@ class TranscriptionManager:
 
     def get(self, job_id, owner):
         self.cleanup()
+        should_reconcile = False
+        now = time.time()
+        min_gap = max(2.0, config.ASR_POLL_SECONDS)
+        with self.lock:
+            candidate = self.jobs.get(job_id)
+            if (candidate and candidate.owner == owner and candidate.error_code == 'SUBMISSION_UNCERTAIN'
+                    and candidate.finished_at and now - candidate.finished_at >= min_gap
+                    and now - self._reconcile_probes.get(job_id, 0) >= min_gap):
+                self._reconcile_probes[job_id] = now
+                should_reconcile = True
+            elif not candidate and now - self._reconcile_probes.get(job_id, 0) >= min_gap:
+                entry = self.ledger.entries().get(job_id)
+                if entry and entry.get('task_id') and entry.get('state') in ('submitted', 'submitting', 'unknown'):
+                    self._reconcile_probes[job_id] = now
+                    should_reconcile = True
+        if should_reconcile:
+            self.reconcile()
         with self.lock:
             job = self.jobs.get(job_id)
             uid = membership.user_id(owner)
@@ -291,7 +309,8 @@ class TranscriptionManager:
         cloud_terminal = False
         streaming = asr.is_streaming()
         direct = asr.is_direct()
-        object_key = None if streaming or direct else config.OSS_PREFIX + job.id + ".mp3"
+        use_oss = not (streaming or direct) and oss_configured()
+        object_key = (config.OSS_PREFIX + job.id + ".mp3") if use_oss else None
         storage = None
         user_reserved = False
         uid = membership.user_id(job.owner)
@@ -426,9 +445,9 @@ class TranscriptionManager:
             # Persist the object key BEFORE any upload, so partial uploads can be reclaimed.
             self.ledger.reserve(job.id, duration, object_key, canonical_key)
             reserved = True
-            storage = TemporaryStorage()
+            storage = TemporaryStorage() if use_oss else DashScopeStorage()
             self._update(job, stage="upload", message="正在上传临时音频…")
-            audio_url = storage.upload(object_key, path)
+            audio_url = storage.upload(object_key or f"{job.id}.mp3", path)
             provider = asr.get_provider()
             self.ledger.update(job.id, state="submitting")
             uncertain = True  # crash/network timeout from here must never auto-resubmit
@@ -569,15 +588,29 @@ class TranscriptionManager:
                         if result.status in ("SUCCEEDED", "FAILED"):
                             self.ledger.settle(job_id, result.duration)
                             state = "settled"
-                            if job and job.error_code == "SUBMISSION_UNCERTAIN":
+                            if job is None:
+                                try:
+                                    saved = membership.load_for_reconcile(job_id)
+                                except AccountError:
+                                    saved = None
+                                if saved:
+                                    job = self._restore(saved, f"user:{saved['user_id']}")
+                            if job and (job.error_code == "SUBMISSION_UNCERTAIN" or job.status not in TERMINAL):
                                 if result.status == "SUCCEEDED" and result.cues:
+                                    job.directory.mkdir(parents=True, exist_ok=True)
                                     self._finish(job, result.cues, job.title, "asr", result.language)
                                     self._publish(job)
+                                    with self.lock:
+                                        self.jobs[job.id] = job
                                 else:
-                                    fields = dict(error="未识别到文字或云端识别失败", error_code="RECOGNITION_FAILED", retryable=True)
+                                    fields = dict(status="error", stage="error", message="处理失败",
+                                                  finished_at=job.finished_at or time.time(),
+                                                  error="未识别到文字或云端识别失败", error_code="RECOGNITION_FAILED",
+                                                  retryable=True)
                                     with self.lock:
                                         membership.complete(job, {**job.public(), **fields}, 'released')
                                         self._update(job, **fields)
+                                        self.jobs[job.id] = job
                     except TranscriptionError:
                         pass
                 # Unknown submissions without task IDs retain their reservation permanently.

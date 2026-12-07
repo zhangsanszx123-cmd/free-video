@@ -22,11 +22,14 @@ DEEPSEEK_MODEL = "deepseek-flash" if _raw_deepseek_model == "deepseek-chat" else
 
 # Cloud ASR is independent of DeepSeek; keep results/ledger outside DOWNLOAD_DIR.
 ASR_DIR = Path(os.getenv("ASR_DIR") or BASE_DIR / "transcriptions")
-ASR_PROVIDER = os.getenv("ASR_PROVIDER", "fun-asr-flash")
+ASR_PROVIDER = os.getenv("ASR_PROVIDER", "qwen-asr-filetrans")
 DASHSCOPE_API_KEY = os.getenv("DASHSCOPE_API_KEY") or None
 DASHSCOPE_BASE_URL = os.getenv("DASHSCOPE_BASE_URL", "https://dashscope.aliyuncs.com/api/v1").rstrip("/")
-ASR_MODEL = os.getenv("ASR_MODEL", {"fun-asr-flash": "fun-asr-flash-2026-06-15",
-                                  "paraformer-realtime": "paraformer-realtime-v2"}.get(ASR_PROVIDER, "paraformer-v2"))
+ASR_MODEL = os.getenv("ASR_MODEL", {
+    "qwen-asr-filetrans": "qwen3-asr-flash-filetrans",
+    "fun-asr-flash": "fun-asr-flash-2026-06-15",
+    "paraformer-realtime": "paraformer-realtime-v2",
+}.get(ASR_PROVIDER, "paraformer-v2"))
 DASHSCOPE_WS_URL = os.getenv("DASHSCOPE_WS_URL", "wss://dashscope.aliyuncs.com/api-ws/v1/inference")
 OSS_ENDPOINT = os.getenv("OSS_ENDPOINT", "https://oss-cn-beijing.aliyuncs.com")
 OSS_REGION = os.getenv("OSS_REGION", "cn-beijing")
@@ -40,12 +43,17 @@ ASR_MAX_QUEUE = int(os.getenv("ASR_MAX_QUEUE", "20"))
 ASR_MAX_DURATION = int(os.getenv("ASR_MAX_DURATION", "3600"))
 ASR_MAX_FILESIZE_MB = int(os.getenv("ASR_MAX_FILESIZE_MB", "100"))
 ASR_DAILY_BUDGET = os.getenv("ASR_DAILY_BUDGET", "10")
-ASR_PRICE_PER_SECOND = os.getenv("ASR_PRICE_PER_SECOND", {"fun-asr-flash": "0.00022",
-                                                        "paraformer-realtime": "0.00024"}.get(ASR_PROVIDER, "0.00008"))
-ASR_TIMEOUT = int(os.getenv("ASR_TIMEOUT", "180" if ASR_PROVIDER == "fun-asr-flash" else
+ASR_PRICE_PER_SECOND = os.getenv("ASR_PRICE_PER_SECOND", {
+    "qwen-asr-filetrans": "0.00022",
+    "fun-asr-flash": "0.00022",
+    "paraformer-realtime": "0.00024",
+}.get(ASR_PROVIDER, "0.00008"))
+ASR_TIMEOUT = int(os.getenv("ASR_TIMEOUT",
+                            "600" if ASR_PROVIDER == "qwen-asr-filetrans" else
+                            "180" if ASR_PROVIDER == "fun-asr-flash" else
                             "3900" if ASR_PROVIDER == "paraformer-realtime" else "3600"))
 ASR_SEGMENT_WORKERS = int(os.getenv("ASR_SEGMENT_WORKERS", "2"))
-ASR_POLL_SECONDS = float(os.getenv("ASR_POLL_SECONDS", "3"))
+ASR_POLL_SECONDS = float(os.getenv("ASR_POLL_SECONDS", "2" if ASR_PROVIDER == "qwen-asr-filetrans" else "3"))
 OSS_URL_TTL = int(os.getenv("OSS_URL_TTL", "7200"))
 ASR_RATE_LIMIT = int(os.getenv("ASR_RATE_LIMIT", "10"))
 SESSION_SECRET = os.getenv("SESSION_SECRET") or None

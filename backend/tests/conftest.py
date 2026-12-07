@@ -55,8 +55,11 @@ def tmp_downloads(tmp_path, monkeypatch, request):
         for name in ('seed', 'create_record', 'persist', 'complete', 'reserve', 'alias_key', 'save_alias', 'hide', 'cleanup', 'recover'):
             monkeypatch.setattr(membership, name, lambda *a, **k: None)
         monkeypatch.setattr(membership, 'record', lambda *a, **k: None)
+        monkeypatch.setattr(membership, 'load_for_reconcile', lambda *a, **k: None)
         monkeypatch.setattr(membership, 'limits', lambda *a, **k: None)
-        from app import usage
+        from app import open_api_store, usage
+        monkeypatch.setattr(open_api_store, 'recover', lambda: None)
+        monkeypatch.setattr(guest_trials, 'start', lambda: None)
         for name in ('ai_begin', 'ai_release', 'chat_begin', 'chat_release'):
             monkeypatch.setattr(usage, name, lambda *a, **k: None)
     yield config.DOWNLOAD_DIR

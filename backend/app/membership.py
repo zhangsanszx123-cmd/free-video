@@ -287,6 +287,20 @@ def record(uid, job_id=None, fingerprint=None):
         return row
 
 
+def load_for_reconcile(job_id):
+    with store._cursor() as cur:
+        cur.execute(
+            "SELECT * FROM transcription_records WHERE id=%s AND expires_at>%s "
+            "AND (status IN ('queued','running') OR JSON_UNQUOTE(JSON_EXTRACT(payload,'$.error_code'))='SUBMISSION_UNCERTAIN') "
+            "LIMIT 1",
+            (job_id, store.utcnow()),
+        )
+        row = cur.fetchone()
+        if row:
+            row['payload'] = json.loads(row['payload']) if isinstance(row['payload'], str) else row['payload']
+        return row
+
+
 def history(uid, page=1, search='', status='all'):
     """Account history, or all visible history when trusted admin code passes uid=None."""
     with store._cursor() as cur:
